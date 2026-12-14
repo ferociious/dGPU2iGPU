@@ -1,0 +1,117 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="dGPU2iGPU.Desktop.MainWindow"
+        Title="dGPU2iGPU"
+        Width="520"
+        Height="560"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        TransparencyLevelHint="AcrylicBlur,Mica,Blur,Transparent"
+        Background="#E6111216"
+        ExtendClientAreaToDecorationsHint="True">
+  <Grid RowDefinitions="Auto,*,Auto" Margin="20,38,20,18">
+
+    <!-- Header -->
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,14">
+      <StackPanel>
+        <TextBlock Text="dGPU2iGPU" FontSize="22" FontWeight="Bold" Foreground="#F1F5F9" />
+        <TextBlock Text="Fast desktop GPU &amp; display input switcher" FontSize="12" Foreground="#94A3B8" Margin="0,2,0,0" />
+      </StackPanel>
+      <Border Grid.Column="1" Background="#1F2937" BorderBrush="#38BDF8" BorderThickness="1"
+              CornerRadius="16" Padding="12,5" VerticalAlignment="Center">
+        <TextBlock x:Name="ModeBadge" Text="Active: dGPU" FontSize="12" FontWeight="SemiBold" Foreground="#38BDF8" />
+      </Border>
+    </Grid>
+
+    <!-- Scrollable Glass Cards -->
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="12">
+
+        <!-- Display Backend Card -->
+        <Border Classes="glass-card">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="section-title" Text="DISPLAY INPUT BACKEND" />
+            <StackPanel Orientation="Horizontal" Spacing="20">
+              <RadioButton x:Name="RbDdc" Content="Monitor (DDC/CI)" GroupName="Backend" />
+              <RadioButton x:Name="RbTv" Content="TV (LAN)" GroupName="Backend" />
+            </StackPanel>
+
+            <StackPanel x:Name="TvPanel" Spacing="8">
+              <Grid ColumnDefinitions="Auto,*">
+                <TextBlock Grid.Column="0" Classes="field-label" Text="Brand" Margin="0,0,8,0" />
+                <ComboBox Grid.Column="1" x:Name="CmbTvBrand" HorizontalAlignment="Stretch" />
+              </Grid>
+
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                <TextBlock Grid.Column="0" Classes="field-label" Text="TV IP" Margin="0,0,8,0" />
+                <TextBox Grid.Column="1" x:Name="TxtTvHost" Watermark="192.168.1.50" CornerRadius="6" Margin="0,0,8,0" />
+                <Button Grid.Column="2" x:Name="BtnFindTv" Classes="glass-btn" Content="Find TV" Click="OnFindTvClick" Margin="0,0,8,0" />
+                <Button Grid.Column="3" x:Name="BtnPairTv" Classes="glass-btn" Content="Pair TV" Click="OnPairTvClick" />
+              </Grid>
+
+              <Grid x:Name="SonyPskPanel" ColumnDefinitions="Auto,*">
+                <TextBlock Grid.Column="0" Classes="field-label" Text="Pre-Shared Key" Margin="0,0,8,0" />
+                <TextBox Grid.Column="1" x:Name="TxtSonyPsk" Watermark="0000 (from Sony TV IP Control settings)" CornerRadius="6" />
+              </Grid>
+            </StackPanel>
+
+            <TextBlock x:Name="LblPairStatus" FontSize="11.5" Foreground="#94A3B8" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+
+        <!-- Inputs & Hotkey Card -->
+        <Border Classes="glass-card">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="section-title" Text="INPUTS &amp; HOTKEY" />
+            <Grid ColumnDefinitions="Auto,*,16,Auto,*" RowDefinitions="Auto,Auto">
+              <TextBlock Grid.Row="0" Grid.Column="0" Classes="field-label" Text="dGPU Input" Margin="0,0,8,10" />
+              <ComboBox Grid.Row="0" Grid.Column="1" x:Name="CmbDGpuInput" HorizontalAlignment="Stretch" Margin="0,0,0,10" />
+
+              <TextBlock Grid.Row="0" Grid.Column="3" Classes="field-label" Text="iGPU Input" Margin="0,0,8,10" />
+              <ComboBox Grid.Row="0" Grid.Column="4" x:Name="CmbIGpuInput" HorizontalAlignment="Stretch" Margin="0,0,0,10" />
+
+              <TextBlock Grid.Row="1" Grid.Column="0" Classes="field-label" Text="Hotkey" Margin="0,0,8,0" />
+              <TextBox Grid.Row="1" Grid.Column="1" x:Name="TxtHotkey" CornerRadius="6" />
+
+              <TextBlock Grid.Row="1" Grid.Column="3" Classes="field-label" Text="Delay (ms)" Margin="0,0,8,0" />
+              <NumericUpDown Grid.Row="1" Grid.Column="4" x:Name="NumDelay" Minimum="0" Maximum="10000" Increment="100" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- Game Auto-Switcher Card -->
+        <Border Classes="glass-card">
+          <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="*,Auto,Auto">
+              <TextBlock Grid.Column="0" Classes="section-title" Text="GAME AUTO-SWITCHER" Margin="0" VerticalAlignment="Center" />
+              <Button Grid.Column="1" x:Name="BtnScanGames" Classes="glass-btn" Content="Scan Games" Click="OnScanGamesClick" Margin="0,0,8,0" Padding="10,4" />
+              <Button Grid.Column="2" x:Name="BtnAddGameExe" Classes="glass-btn" Content="Add .exe..." Click="OnAddGameExeClick" Padding="10,4" />
+            </Grid>
+            <ToggleSwitch x:Name="TglGameWatcher"
+                          OnContent="Auto-switch to dGPU on game launch (revert on exit)"
+                          OffContent="Auto-switch to dGPU on game launch (revert on exit)" />
+            <TextBox x:Name="TxtWatchedGames"
+                     Watermark="Click Scan Games or Add .exe... (or type comma-separated process names)"
+                     CornerRadius="6"
+                     AcceptsReturn="False" />
+            <TextBlock x:Name="LblGameScanStatus" FontSize="11.5" Foreground="#94A3B8" IsVisible="False" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- Footer -->
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" Margin="0,14,0,0">
+      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+        <Button Content="Buy me a coffee ♥" Background="Transparent" BorderThickness="0"
+                Foreground="#38BDF8" Padding="0" Click="OnTipJarClick" Cursor="Hand" />
+        <Button x:Name="BtnCheckUpdates" Content="Check for updates" Background="Transparent" BorderThickness="0"
+                Foreground="#94A3B8" Padding="0" Click="OnCheckUpdatesClick" Cursor="Hand" />
+      </StackPanel>
+      <Button Grid.Column="1" x:Name="BtnSave" Classes="primary-btn" Content="Save Settings" Click="OnSaveClick" Margin="0,0,10,0" />
+      <Button Grid.Column="2" Classes="glass-btn" Content="Close" Click="OnCloseClick" />
+    </Grid>
+
+  </Grid>
+</Window>

@@ -1,0 +1,309 @@
+using System.Diagnostics;
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using dGPU2iGPU.Core;
+using dGPU2iGPU.Desktop.Platform;
+
+namespace dGPU2iGPU.Desktop;
+
+public partial class App : Application
+{
+    private string _configPath = string.Empty;
+    private AppConfig _config = new();
+    private ISwitchLog _log = NullSwitchLog.Instance;
+    private SwitchEngine _engine = null!;
+    private TrayIcon? _trayIcon;
+    private NativeMenuItem? _statusMenuItem;
+    private NativeMenuItem? _toggleMenuItem;
+    private NativeMenuItem? _startupMenuItem;
+    private WindowsGlobalHotkey? _hotkey;
+    private DispatcherTimer? _pollTimer;
+    private MainWindow? _settingsWindow;
+    private bool _busy;
+    private bool _gameTriggeredSwitch;
+    private string? _activeWatchedGame;
+
+    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+            _configPath = ConfigStore.DefaultConfigPath();
+            var isFirstRun = !File.Exists(_configPath);
+            var logDir = Path.Combine(Path.GetDirectoryName(_configPath)!, "logs");
+            _log = new FileSwitchLog(Path.Combine(logDir, $"dgpu2igpu-{DateTime.Now:yyyyMMdd}.log"));
+            _config = ConfigStore.Load(_configPath);
+
+            RebuildEngine();
+            SyncGpuFromOs();
+            InitializeTray(desktop);
+            RegisterGlobalHotkey();
+
+            _pollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+            _pollTimer.Tick += async (_, _) => await OnPollTickAsync();
+            _pollTimer.Start();
+
+            desktop.ShutdownRequested += (_, _) =>
+            {
+                _pollTimer?.Stop();
+                _hotkey?.Dispose();
+                _trayIcon?.Dispose();
+            };
+
+            if (isFirstRun)
+            {
+                ShowSettingsWindow();
+            }
+        }
+
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    private void RebuildEngine()
+    {
+        if (_engine is not null)
+        {
+            _engine.ModeChanged -= OnModeChanged;
+        }
+
+        _engine = new SwitchEngine(
+            _config,
+            PlatformServices.CreateTopologyBackend(),
+            PlatformServices.CreateInputBackend(_config, _configPath, _log),
+            _log);
+        _engine.ModeChanged += OnModeChanged;
+    }
+
+    private void RegisterGlobalHotkey()
+    {
+        _hotkey?.Dispose();
+        if (!OperatingSystem.IsWindows()) return;
+
+        if (HotkeySpec.TryParse(_config.Hotkey, out var spec))
+        {
+            _hotkey = new WindowsGlobalHotkey(spec);
+            _hotkey.Pressed += () => Dispatcher.UIThread.Post(() => _ = ToggleAsync());
+        }
+    }
+
+    private void InitializeTray(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        _statusMenuItem = new NativeMenuItem($"Active: {_engine.CurrentMode.ToDisplayName()}") { IsEnabled = false };
+
+        _toggleMenuItem = new NativeMenuItem($"Toggle Display ({_config.Hotkey})");
+        _toggleMenuItem.Click += (_, _) => _ = ToggleAsync();
+
+        var settingsItem = new NativeMenuItem("Settings...");
+        settingsItem.Click += (_, _) => ShowSettingsWindow();
+
+        _startupMenuItem = new NativeMenuItem(OperatingSystem.IsWindows() ? "Start with Windows" : "Start on Login")
+        {
+            ToggleType = NativeMenuItemToggleType.CheckBox,
+            IsChecked = PlatformServices.IsStartupEnabled(),
+        };
+        _startupMenuItem.Click += (_, _) =>
+        {
+            var next = !_startupMenuItem.IsChecked;
+            PlatformServices.SetStartup(next);
+            _startupMenuItem.IsChecked = PlatformServices.IsStartupEnabled();
+        };
+
+        var exitItem = new NativeMenuItem("Exit");
+        exitItem.Click += (_, _) => desktop.Shutdown();
+
+        var menu = new NativeMenu();
+        menu.Items.Add(_statusMenuItem);
+        menu.Items.Add(new NativeMenuItemSeparator());
+        menu.Items.Add(_toggleMenuItem);
+        menu.Items.Add(settingsItem);
+        menu.Items.Add(_startupMenuItem);
+        menu.Items.Add(new NativeMenuItemSeparator());
+        menu.Items.Add(exitItem);
+
+        _trayIcon = new TrayIcon
+        {
+            ToolTipText = $"{_engine.CurrentMode.ToDisplayName()} active ({_config.Hotkey})",
+            Menu = menu,
+            IsVisible = true,
+        };
+        _trayIcon.Clicked += (_, _) => ShowSettingsWindow();
+        UpdateTrayVisuals();
+    }
+
+    private void ShowSettingsWindow()
+    {
+        if (_settingsWindow is not null)
+        {
+            _settingsWindow.Show();
+            _settingsWindow.Activate();
+            return;
+        }
+
+        _settingsWindow = new MainWindow(_config, _configPath, OnSettingsSaved, () => ToggleAsync());
+        _settingsWindow.Closing += (_, e) =>
+        {
+            if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime)
+            {
+                e.Cancel = true;
+                _settingsWindow.Hide();
+            }
+        };
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
+    }
+
+    private void OnSettingsSaved()
+    {
+        RebuildEngine();
+        RegisterGlobalHotkey();
+        if (_toggleMenuItem is not null)
+        {
+            _toggleMenuItem.Header = $"Toggle Display ({_config.Hotkey})";
+        }
+
+        UpdateTrayVisuals();
+    }
+
+    private void OnModeChanged(GpuMode mode)
+    {
+        try
+        {
+            ConfigStore.Save(_config, _configPath);
+        }
+        catch { }
+
+        Dispatcher.UIThread.Post(UpdateTrayVisuals);
+    }
+
+    private void SyncGpuFromOs()
+    {
+        var detected = PlatformServices.DetectActiveGpu();
+        if (detected is { } mode)
+        {
+            _engine.SyncDetectedMode(mode);
+        }
+    }
+
+    private async Task ToggleAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            await _engine.ToggleAsync();
+            UpdateTrayVisuals();
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Toggle failed.", ex);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task OnPollTickAsync()
+    {
+        SyncGpuFromOs();
+
+        if (_busy || !_config.EnableGameWatcher || _config.WatchedGames.Count == 0)
+        {
+            return;
+        }
+
+        string? runningGame = null;
+        foreach (var raw in _config.WatchedGames)
+        {
+            var name = raw.Trim();
+            if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) name = name[..^4];
+            if (string.IsNullOrWhiteSpace(name)) continue;
+
+            try
+            {
+                var procs = Process.GetProcessesByName(name);
+                var found = procs.Length > 0;
+                foreach (var p in procs) p.Dispose();
+                if (found)
+                {
+                    runningGame = name;
+                    break;
+                }
+            }
+            catch { }
+        }
+
+        if (runningGame is not null && !_gameTriggeredSwitch)
+        {
+            _activeWatchedGame = runningGame;
+            if (_engine.CurrentMode != GpuMode.DGpu)
+            {
+                _gameTriggeredSwitch = true;
+                _busy = true;
+                try { await _engine.SwitchToAsync(GpuMode.DGpu); }
+                finally { _busy = false; UpdateTrayVisuals(); }
+            }
+        }
+        else if (runningGame is null && _gameTriggeredSwitch)
+        {
+            _gameTriggeredSwitch = false;
+            _activeWatchedGame = null;
+            if (_engine.CurrentMode != GpuMode.IGpu)
+            {
+                _busy = true;
+                try { await _engine.SwitchToAsync(GpuMode.IGpu); }
+                finally { _busy = false; UpdateTrayVisuals(); }
+            }
+        }
+    }
+
+    private void UpdateTrayVisuals()
+    {
+        var mode = _engine.CurrentMode;
+        if (_statusMenuItem is not null)
+        {
+            _statusMenuItem.Header = $"Active: {mode.ToDisplayName()}";
+        }
+
+        if (_trayIcon is not null)
+        {
+            _trayIcon.ToolTipText = $"{mode.ToDisplayName()} active ({_config.Hotkey})";
+            _trayIcon.Icon = RenderTextTrayIcon(mode == GpuMode.IGpu ? "iG" : "dG");
+        }
+    }
+
+    private static WindowIcon RenderTextTrayIcon(string text)
+    {
+        const int size = 64;
+        using var rtb = new RenderTargetBitmap(new PixelSize(size, size), new Vector(96, 96));
+        using (var ctx = rtb.CreateDrawingContext(true))
+        {
+            var typeface = new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold);
+            var ft = new FormattedText(
+                text,
+                CultureInfo.InvariantCulture,
+                FlowDirection.LeftToRight,
+                typeface,
+                42,
+                Brushes.White);
+
+            var x = (size - ft.Width) / 2.0;
+            var y = (size - ft.Height) / 2.0;
+            ctx.DrawText(ft, new Point(x, y));
+        }
+
+        using var ms = new MemoryStream();
+        rtb.Save(ms);
+        ms.Position = 0;
+        return new WindowIcon(ms);
+    }
+}

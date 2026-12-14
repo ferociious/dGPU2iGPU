@@ -1,0 +1,10 @@
+bin/
+obj/
+*.user
+publish/
+server/pocketbase/pb_data/
+__pycache__/
+server/dns-inventory.md
+
+HANDOFF.md
+server/
