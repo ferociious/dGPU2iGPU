@@ -296,7 +296,7 @@ public partial class MainWindow : Window
                 _config.InputBackend = "ddc";
             }
 
-            _config.Hotkey = (TxtHotkey.Text ?? "Ctrl+Alt+G").Trim();
+            _config.Hotkey = (TxtHotkey.Text ?? "Ctrl+Shift+G").Trim();
             _config.DelayBetweenSwitchesMs = (int)(NumDelay.Value ?? 800);
             _config.EnableTopologySwitch = true;
             _config.EnableInputSwitch = true;

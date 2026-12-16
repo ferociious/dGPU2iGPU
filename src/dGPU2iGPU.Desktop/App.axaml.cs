@@ -24,6 +24,8 @@ public partial class App : Application
     private NativeMenuItem? _startupMenuItem;
     private WindowsGlobalHotkey? _hotkey;
     private DispatcherTimer? _pollTimer;
+    private DispatcherTimer? _trayClickTimer;
+    private int _trayClickCount;
     private MainWindow? _settingsWindow;
     private bool _busy;
     private bool _gameTriggeredSwitch;
@@ -90,8 +92,12 @@ public partial class App : Application
 
         if (HotkeySpec.TryParse(_config.Hotkey, out var spec))
         {
-            _hotkey = new WindowsGlobalHotkey(spec);
+            _hotkey = new WindowsGlobalHotkey(spec, _log);
             _hotkey.Pressed += () => Dispatcher.UIThread.Post(() => _ = ToggleAsync());
+        }
+        else
+        {
+            _log.Warn($"Could not parse hotkey '{_config.Hotkey}'.");
         }
     }
 
@@ -135,7 +141,32 @@ public partial class App : Application
             Menu = menu,
             IsVisible = true,
         };
-        _trayIcon.Clicked += (_, _) => ShowSettingsWindow();
+        _trayClickTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        _trayClickTimer.Tick += (_, _) =>
+        {
+            _trayClickTimer.Stop();
+            var count = _trayClickCount;
+            _trayClickCount = 0;
+            if (count >= 1 && count < 3)
+            {
+                ShowSettingsWindow();
+            }
+        };
+
+        _trayIcon.Clicked += (_, _) =>
+        {
+            _trayClickCount++;
+            if (_trayClickCount >= 3)
+            {
+                _trayClickTimer.Stop();
+                _trayClickCount = 0;
+                _ = ToggleAsync();
+                return;
+            }
+
+            _trayClickTimer.Stop();
+            _trayClickTimer.Start();
+        };
         UpdateTrayVisuals();
     }
 

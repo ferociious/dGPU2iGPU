@@ -35,7 +35,7 @@ public class AppConfigTests : IDisposable
         Assert.Equal(DdcInput.Hdmi2, config.DGpuInput);
         Assert.True(config.EnableTopologySwitch);
         Assert.True(config.EnableInputSwitch);
-        Assert.Equal("Ctrl+Alt+G", config.Hotkey);
+        Assert.Equal("Ctrl+Shift+G", config.Hotkey);
         Assert.Equal(3000, config.ToastDurationMs);
         Assert.Equal(800, config.DelayBetweenSwitchesMs);
         Assert.Empty(config.Validate());

@@ -36,10 +36,10 @@ Record for each session: monitor model, dGPU and iGPU models, cable types
    "Already using the dGPU. Nothing to do." and exit 0, with no display
    flicker.
 6. **Hotkey host:** start `dGPU2iGPU.exe` with no arguments, then press
-   Ctrl+Alt+G. Expect the toast "Switched to the iGPU." and a real switch.
+   Ctrl+Shift+G. Expect the toast "Switched to the iGPU." and a real switch.
    Press it again to switch back. Starting a second copy must exit
    immediately (single instance).
-7. **Hotkey conflict:** register Ctrl+Alt+G in another app, start the host,
+7. **Hotkey conflict:** register Ctrl+Shift+G in another app, start the host,
    and expect the error dialog naming the hotkey. Free the hotkey, remove the
    other app's binding, and confirm the host starts cleanly.
 8. **Bad config:** temporarily set both inputs to the same port. A one-shot

@@ -7,7 +7,7 @@ public class HotkeySpecTests
     [Fact]
     public void Default_IsCtrlAltG()
     {
-        Assert.Equal("Ctrl+Alt+G", HotkeySpec.Default.ToString());
+        Assert.Equal("Ctrl+Shift+G", HotkeySpec.Default.ToString());
     }
 
     [Theory]

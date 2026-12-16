@@ -19,13 +19,15 @@ public sealed class WindowsGlobalHotkey : IDisposable
     private const uint ModNoRepeat = 0x4000;
 
     private readonly Thread _thread;
+    private readonly ISwitchLog _log;
     private uint _threadId;
     private bool _disposed;
 
     public event Action? Pressed;
 
-    public WindowsGlobalHotkey(HotkeySpec spec)
+    public WindowsGlobalHotkey(HotkeySpec spec, ISwitchLog? log = null)
     {
+        _log = log ?? NullSwitchLog.Instance;
         if (!OperatingSystem.IsWindows())
         {
             _thread = null!;
@@ -43,16 +45,24 @@ public sealed class WindowsGlobalHotkey : IDisposable
     private void RunLoop(HotkeySpec spec)
     {
         _threadId = GetCurrentThreadId();
+        // Force creation of this thread's Win32 message queue before RegisterHotKey.
+        PeekMessage(out _, IntPtr.Zero, 0, 0, 0);
+
         var mods = ModNoRepeat;
         if (spec.Ctrl) mods |= ModControl;
         if (spec.Alt) mods |= ModAlt;
         if (spec.Shift) mods |= ModShift;
         if (spec.Win) mods |= ModWin;
 
-        if (!RegisterHotKey(IntPtr.Zero, HotkeyId, mods, ToVirtualKey(spec.Key)))
+        var vk = ToVirtualKey(spec.Key);
+        if (!RegisterHotKey(IntPtr.Zero, HotkeyId, mods, vk))
         {
+            var err = Marshal.GetLastWin32Error();
+            _log.Warn($"Failed to register global hotkey '{spec}' (vk=0x{vk:X}, mods=0x{mods:X}, Win32Error={err}).");
             return;
         }
+
+        _log.Info($"Global hotkey registered: {spec} (vk=0x{vk:X}, mods=0x{mods:X}).");
 
         try
         {
@@ -120,6 +130,9 @@ public sealed class WindowsGlobalHotkey : IDisposable
 
     [DllImport("user32.dll")]
     private static extern int GetMessage(out Msg lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
+
+    [DllImport("user32.dll")]
+    private static extern bool PeekMessage(out Msg lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax, uint wRemoveMsg);
 
     [DllImport("user32.dll")]
     private static extern bool PostThreadMessage(uint idThread, uint msg, IntPtr wParam, IntPtr lParam);

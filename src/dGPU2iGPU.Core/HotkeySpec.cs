@@ -1,7 +1,7 @@
 namespace dGPU2iGPU.Core;
 
 /// <summary>
-/// A parsed hotkey such as "Ctrl+Alt+G". At least one modifier is required so the
+/// A parsed hotkey such as "Ctrl+Shift+G". At least one modifier is required so the
 /// hotkey never swallows a bare letter or function key system-wide.
 /// </summary>
 public readonly record struct HotkeySpec(bool Ctrl, bool Alt, bool Shift, bool Win, string Key)
@@ -12,7 +12,7 @@ public readonly record struct HotkeySpec(bool Ctrl, bool Alt, bool Shift, bool W
         "Home", "End", "PageUp", "PageDown", "Left", "Right", "Up", "Down",
     };
 
-    public static HotkeySpec Default => new(Ctrl: true, Alt: true, Shift: false, Win: false, Key: "G");
+    public static HotkeySpec Default => new(Ctrl: true, Alt: false, Shift: true, Win: false, Key: "G");
 
     public static bool TryParse(string? text, out HotkeySpec spec)
     {
@@ -109,7 +109,7 @@ public readonly record struct HotkeySpec(bool Ctrl, bool Alt, bool Shift, bool W
         TryParse(text, out var spec)
             ? spec
             : throw new FormatException(
-                $"Invalid hotkey '{text}'. Use modifiers plus one key, for example 'Ctrl+Alt+G'.");
+                $"Invalid hotkey '{text}'. Use modifiers plus one key, for example 'Ctrl+Shift+G'.");
 
     public override string ToString()
     {

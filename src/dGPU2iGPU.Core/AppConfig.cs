@@ -37,7 +37,7 @@ public sealed class AppConfig
     /// <summary>Settings for Sony Bravia TV switching when <see cref="InputBackend"/> is "sony-bravia".</summary>
     public SonyBraviaConfig? SonyBravia { get; set; }
 
-    /// <summary>Toggle hotkey, for example "Ctrl+Alt+G".</summary>
+    /// <summary>Toggle hotkey, for example "Ctrl+Shift+G".</summary>
     public string Hotkey { get; set; } = HotkeySpec.Default.ToString();
 
     /// <summary>Show live "dG" / "iG" GPU mode in the tray icon instead of the default "d2i" icon.</summary>
@@ -83,7 +83,7 @@ public sealed class AppConfig
 
         if (!HotkeySpec.TryParse(Hotkey, out _))
         {
-            errors.Add($"hotkey '{Hotkey}' is invalid. Use modifiers plus one key, for example 'Ctrl+Alt+G'.");
+            errors.Add($"hotkey '{Hotkey}' is invalid. Use modifiers plus one key, for example 'Ctrl+Shift+G'.");
         }
 
         if (ToastDurationMs is < 500 or > 15000)

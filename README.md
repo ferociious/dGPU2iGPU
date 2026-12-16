@@ -8,7 +8,7 @@ Switch your desktop between your **discrete GPU (dGPU)** and **integrated GPU (i
 
 ## Features
 
-- **One-hotkey toggle (`Ctrl+Alt+G`)** — Switches both the OS display output (`DisplaySwitch` on Windows) and your monitor or TV's HDMI/DisplayPort input.
+- **One-hotkey toggle (`Ctrl+Shift+G`)** — Switches both the OS display output (`DisplaySwitch` on Windows) and your monitor or TV's HDMI/DisplayPort input.
 - **Live monochrome system tray (`dG` / `iG`)** — Always shows which GPU is driving your desktop using live OS display detection (`EnumDisplayDevices` on Windows, `/sys/class/drm` on Linux).
 - **Monitors & OLED TVs supported:**
   - **Monitors (DDC/CI):** `HDMI1–4`, `DP1–2`, `USB-C` via Windows `dxva2.dll` or Linux `ddcutil` *(beta — feedback welcome)*.
@@ -30,7 +30,7 @@ Switch your desktop between your **discrete GPU (dGPU)** and **integrated GPU (i
    - Choose **Monitor (DDC/CI)** or **TV (LAN)** (select brand, click **Find TV** and **Pair TV**).
    - Pick your **dGPU Input** and **iGPU Input** (e.g. `HDMI1` and `HDMI4`).
    - Click **Save Settings**.
-4. Press **`Ctrl+Alt+G`** anytime (or right-click the `dG` / `iG` tray icon → **Toggle Display**).
+4. Press **`Ctrl+Shift+G`** anytime (or right-click the `dG` / `iG` tray icon → **Toggle Display**).
 
 > **Windows Tip:** Drag the `dG` / `iG` icon out of the `^` overflow menu onto your taskbar next to the clock so you can always see your active GPU at a glance.
 

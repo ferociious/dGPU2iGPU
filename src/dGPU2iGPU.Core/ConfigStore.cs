@@ -17,7 +17,7 @@ public static class ConfigStore
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             PropertyNameCaseInsensitive = true,
             ReadCommentHandling = JsonCommentHandling.Skip,
-            // Keep values like "Ctrl+Alt+G" readable in the hand-edited file.
+            // Keep values like "Ctrl+Shift+G" readable in the hand-edited file.
             Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
             AllowTrailingCommas = true,
         };
