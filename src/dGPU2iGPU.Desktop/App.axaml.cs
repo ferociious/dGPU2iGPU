@@ -111,16 +111,18 @@ public partial class App : Application
         var settingsItem = new NativeMenuItem("Settings...");
         settingsItem.Click += (_, _) => ShowSettingsWindow();
 
-        _startupMenuItem = new NativeMenuItem(OperatingSystem.IsWindows() ? "Start with Windows" : "Start on Login")
+        _startupMenuItem = new NativeMenuItem
         {
-            ToggleType = NativeMenuItemToggleType.CheckBox,
-            IsChecked = PlatformServices.IsStartupEnabled(),
+            // Win32 tray menus ignore CheckBox marks; Windows gets a ✓ in the header instead.
+            ToggleType = OperatingSystem.IsWindows() ? NativeMenuItemToggleType.None : NativeMenuItemToggleType.CheckBox,
         };
+        RefreshStartupMenuItem();
         _startupMenuItem.Click += (_, _) =>
         {
-            var next = !_startupMenuItem.IsChecked;
-            PlatformServices.SetStartup(next);
-            _startupMenuItem.IsChecked = PlatformServices.IsStartupEnabled();
+            var next = !PlatformServices.IsStartupEnabled();
+            PlatformServices.SetStartup(next, _log);
+            RefreshStartupMenuItem();
+            _settingsWindow?.RefreshStartupState();
         };
 
         var exitItem = new NativeMenuItem("Exit");
@@ -174,12 +176,13 @@ public partial class App : Application
     {
         if (_settingsWindow is not null)
         {
+            _settingsWindow.RefreshStartupState();
             _settingsWindow.Show();
             _settingsWindow.Activate();
             return;
         }
 
-        _settingsWindow = new MainWindow(_config, _configPath, OnSettingsSaved, () => ToggleAsync());
+        _settingsWindow = new MainWindow(_config, _configPath, OnSettingsSaved, () => ToggleAsync(), _log);
         _settingsWindow.Closing += (_, e) =>
         {
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime)
@@ -196,12 +199,22 @@ public partial class App : Application
     {
         RebuildEngine();
         RegisterGlobalHotkey();
+        RefreshStartupMenuItem();
         if (_toggleMenuItem is not null)
         {
             _toggleMenuItem.Header = $"Toggle Display ({_config.Hotkey})";
         }
 
         UpdateTrayVisuals();
+    }
+
+    private void RefreshStartupMenuItem()
+    {
+        if (_startupMenuItem is null) return;
+        var enabled = PlatformServices.IsStartupEnabled();
+        var label = OperatingSystem.IsWindows() ? "Start with Windows" : "Start on Login";
+        _startupMenuItem.IsChecked = enabled;
+        _startupMenuItem.Header = OperatingSystem.IsWindows() && enabled ? $"✓ {label}" : label;
     }
 
     private void OnModeChanged(GpuMode mode)

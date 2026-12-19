@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using dGPU2iGPU.Core;
 using dGPU2iGPU.Core.Backends;
+using dGPU2iGPU.Desktop.Platform;
 
 namespace dGPU2iGPU.Desktop;
 
@@ -22,6 +23,7 @@ public partial class MainWindow : Window
     private readonly AppConfig _config;
     private readonly Action? _onSaved;
     private readonly Func<Task>? _onTestSwitch;
+    private readonly ISwitchLog? _log;
     private readonly LgTvConfig _workingLgTv;
     private readonly SamsungTizenConfig _workingSamsungTv;
     private readonly SonyBraviaConfig _workingSonyTv;
@@ -30,7 +32,7 @@ public partial class MainWindow : Window
     {
     }
 
-    public MainWindow(AppConfig config, string configPath, Action? onSaved = null, Func<Task>? onTestSwitch = null)
+    public MainWindow(AppConfig config, string configPath, Action? onSaved = null, Func<Task>? onTestSwitch = null, ISwitchLog? log = null)
     {
         InitializeComponent();
 
@@ -38,6 +40,7 @@ public partial class MainWindow : Window
         _config = config;
         _onSaved = onSaved;
         _onTestSwitch = onTestSwitch;
+        _log = log;
         _workingLgTv = _config.LgTv is not null
             ? new LgTvConfig
             {
@@ -120,8 +123,18 @@ public partial class MainWindow : Window
         BtnScanGames.IsEnabled = _config.EnableGameWatcher;
         BtnAddGameExe.IsEnabled = _config.EnableGameWatcher;
 
+        var startupLabel = OperatingSystem.IsWindows() ? "Start with Windows" : "Start on Login";
+        TglStartup.OnContent = startupLabel;
+        TglStartup.OffContent = startupLabel;
+        RefreshStartupState();
+
         OnTvBrandChanged();
         UpdateTvControls();
+    }
+
+    public void RefreshStartupState()
+    {
+        TglStartup.IsChecked = PlatformServices.IsStartupEnabled();
     }
 
     private void OnTvBrandChanged()
@@ -317,6 +330,8 @@ public partial class MainWindow : Window
             }
 
             ConfigStore.Save(_config, _configPath);
+            PlatformServices.SetStartup(TglStartup.IsChecked == true, _log);
+            RefreshStartupState();
             _onSaved?.Invoke();
             LblPairStatus.IsVisible = true;
             LblPairStatus.Foreground = Brush.Parse("#34D399");

@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using dGPU2iGPU.Core;
 using dGPU2iGPU.Core.Backends;
+using Microsoft.Win32;
 
 namespace dGPU2iGPU.Desktop.Platform;
 
@@ -62,22 +64,17 @@ public static class PlatformServices
         return null;
     }
 
+    private const string WindowsRunSubKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string WindowsStartupApprovedSubKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+    private const string StartupValueName = "dGPU2iGPU";
+
     public static bool IsStartupEnabled()
     {
         try
         {
             if (OperatingSystem.IsWindows())
             {
-                using var proc = Process.Start(new ProcessStartInfo("reg",
-                    @"query HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v dGPU2iGPU")
-                {
-                    CreateNoWindow = true,
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                });
-                proc?.WaitForExit(2000);
-                return proc?.ExitCode == 0;
+                return IsWindowsStartupEnabled();
             }
 
             if (OperatingSystem.IsLinux())
@@ -91,24 +88,20 @@ public static class PlatformServices
         return false;
     }
 
-    public static void SetStartup(bool enable)
+    public static void SetStartup(bool enable, ISwitchLog? log = null)
     {
         try
         {
             var exe = Environment.ProcessPath ?? string.Empty;
-            if (string.IsNullOrWhiteSpace(exe)) return;
+            if (enable && string.IsNullOrWhiteSpace(exe))
+            {
+                log?.Warn("Cannot enable startup: Environment.ProcessPath is empty.");
+                return;
+            }
 
             if (OperatingSystem.IsWindows())
             {
-                var args = enable
-                    ? $@"add HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v dGPU2iGPU /t REG_SZ /d ""\""{exe}\"""" /f"
-                    : @"delete HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v dGPU2iGPU /f";
-                using var proc = Process.Start(new ProcessStartInfo("reg", args)
-                {
-                    CreateNoWindow = true,
-                    UseShellExecute = false,
-                });
-                proc?.WaitForExit(2000);
+                SetWindowsStartup(enable, exe, log);
             }
             else if (OperatingSystem.IsLinux())
             {
@@ -118,14 +111,64 @@ public static class PlatformServices
                     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                     File.WriteAllText(path,
                         "[Desktop Entry]\nType=Application\nName=dGPU2iGPU\nExec=\"" + exe + "\"\nX-GNOME-Autostart-enabled=true\n");
+                    log?.Info($"Enabled Linux autostart at {path}.");
                 }
                 else if (File.Exists(path))
                 {
                     File.Delete(path);
+                    log?.Info($"Removed Linux autostart at {path}.");
                 }
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            log?.Error($"Failed to {(enable ? "enable" : "disable")} startup.", ex);
+        }
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static bool IsWindowsStartupEnabled()
+    {
+        using var runKey = Registry.CurrentUser.OpenSubKey(WindowsRunSubKey, writable: false);
+        var command = runKey?.GetValue(StartupValueName) as string;
+        if (string.IsNullOrWhiteSpace(command))
+        {
+            return false;
+        }
+
+        // Task Manager / Windows Settings disable Run entries via StartupApproved\Run without deleting Run.
+        using var approvedKey = Registry.CurrentUser.OpenSubKey(WindowsStartupApprovedSubKey, writable: false);
+        if (approvedKey?.GetValue(StartupValueName) is byte[] state && state.Length > 0)
+        {
+            return state[0] is 0x02 or 0x06;
+        }
+
+        return true;
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static void SetWindowsStartup(bool enable, string exe, ISwitchLog? log)
+    {
+        if (enable)
+        {
+            using var runKey = Registry.CurrentUser.CreateSubKey(WindowsRunSubKey, writable: true);
+            runKey.SetValue(StartupValueName, $"\"{exe}\"", RegistryValueKind.String);
+
+            using var approvedKey = Registry.CurrentUser.OpenSubKey(WindowsStartupApprovedSubKey, writable: true);
+            approvedKey?.DeleteValue(StartupValueName, throwOnMissingValue: false);
+
+            log?.Info($"Enabled Start with Windows for \"{exe}\".");
+        }
+        else
+        {
+            using var runKey = Registry.CurrentUser.OpenSubKey(WindowsRunSubKey, writable: true);
+            runKey?.DeleteValue(StartupValueName, throwOnMissingValue: false);
+
+            using var approvedKey = Registry.CurrentUser.OpenSubKey(WindowsStartupApprovedSubKey, writable: true);
+            approvedKey?.DeleteValue(StartupValueName, throwOnMissingValue: false);
+
+            log?.Info("Disabled Start with Windows.");
+        }
     }
 
     private static string GetLinuxAutostartPath() =>
