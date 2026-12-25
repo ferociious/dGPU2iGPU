@@ -29,6 +29,7 @@ public sealed class GpuTelemetryService : IDisposable
     private OverlayConfig _config;
     private string _gpuLabel = "dGPU";
     private string _igpuLuid = string.Empty;
+    private double _igpuUsedGb;
     private double _igpuTotalGb;
     private int? _igpuUtil;
     private string _igpuMeta = "Radeon";
@@ -160,6 +161,7 @@ public sealed class GpuTelemetryService : IDisposable
             {
                 var (iu, dedGb) = SampleIgpu(_igpuLuid);
                 if (iu.HasValue) _igpuUtil = iu.Value;
+                if (dedGb.HasValue) _igpuUsedGb = dedGb.Value;
                 if (dedGb.HasValue && _igpuTotalGb > 0) _igpuMeta = $"{dedGb.Value:0.0}/{_igpuTotalGb:0.0}G";
                 _lastIgpu = DateTimeOffset.UtcNow;
             }
@@ -200,7 +202,8 @@ public sealed class GpuTelemetryService : IDisposable
             }
 
             SnapshotUpdated?.Invoke(new GpuTelemetrySnapshot(
-                label, colorKey, util, vramUsedGb, vramTotalGb, watts, _igpuUtil, _igpuMeta, queue, _paused));
+                label, colorKey, util, vramUsedGb, vramTotalGb, watts, _igpuUtil, _igpuMeta, queue, _paused,
+                _igpuUsedGb, _igpuTotalGb));
 
             try
             {

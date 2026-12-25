@@ -120,9 +120,23 @@ public partial class GpuOverlayWindow : Window
             DGpuPctText.Foreground = snap.IsPaused ? Rose : (snap.DGpuUtil >= 85 ? Amber : TextPrimary);
             DGpuBarFill.Width = BarMaxWidth * Math.Clamp(snap.DGpuUtil, 0, 100) / 100.0;
             DGpuBarFill.Background = dCol;
-            DGpuMetaText.Text = snap.VramTotalGb > 0
-                ? $"{snap.VramUsedGb:0.0}/{snap.VramTotalGb:0}G · {snap.Watts}W"
-                : "no NVIDIA dGPU";
+            DGpuMetaText.Text = snap.VramTotalGb > 0 ? $"{snap.Watts}W" : "no NVIDIA";
+
+            if (snap.VramTotalGb > 0)
+            {
+                var dvPct = (int)Math.Round(Math.Clamp(snap.VramUsedGb / snap.VramTotalGb, 0, 1) * 100);
+                var dvCol = snap.IsPaused ? Rose : (dvPct >= 85 ? Amber : (dvPct >= 40 ? Sky : Emerald));
+                DGpuVramPctText.Text = $"{dvPct}%";
+                DGpuVramBarFill.Width = BarMaxWidth * dvPct / 100.0;
+                DGpuVramBarFill.Background = dvCol;
+                DGpuVramMetaText.Text = $"{snap.VramUsedGb:0.0}/{snap.VramTotalGb:0}G";
+            }
+            else
+            {
+                DGpuVramPctText.Text = "--%";
+                DGpuVramBarFill.Width = 0;
+                DGpuVramMetaText.Text = "--/--G";
+            }
 
             if (snap.IGpuUtil.HasValue)
             {
@@ -138,7 +152,23 @@ public partial class GpuOverlayWindow : Window
                 IGpuBarFill.Width = 0;
             }
 
-            IGpuMetaText.Text = snap.IGpuMeta;
+            IGpuMetaText.Text = snap.IGpuVramTotalGb > 0 ? "Radeon" : snap.IGpuMeta;
+
+            if (snap.IGpuVramTotalGb > 0)
+            {
+                var ivPct = (int)Math.Round(Math.Clamp(snap.IGpuVramUsedGb / snap.IGpuVramTotalGb, 0, 1) * 100);
+                var ivCol = ivPct >= 85 ? Amber : (ivPct >= 40 ? Sky : Emerald);
+                IGpuVramPctText.Text = $"{ivPct}%";
+                IGpuVramBarFill.Width = BarMaxWidth * ivPct / 100.0;
+                IGpuVramBarFill.Background = ivCol;
+                IGpuVramMetaText.Text = $"{snap.IGpuVramUsedGb:0.0}/{snap.IGpuVramTotalGb:0.0}G";
+            }
+            else
+            {
+                IGpuVramPctText.Text = "--%";
+                IGpuVramBarFill.Width = 0;
+                IGpuVramMetaText.Text = "--/--G";
+            }
 
             if (_expanded)
             {

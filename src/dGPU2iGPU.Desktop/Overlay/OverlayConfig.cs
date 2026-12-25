@@ -146,4 +146,6 @@ public sealed record GpuTelemetrySnapshot(
     int? IGpuUtil,
     string IGpuMeta,
     IReadOnlyList<QueueItem> QueueItems,
-    bool IsPaused);
+    bool IsPaused,
+    double IGpuVramUsedGb = 0,
+    double IGpuVramTotalGb = 0);
