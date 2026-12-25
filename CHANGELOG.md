@@ -2,6 +2,14 @@
 
 All notable changes to **dGPU2iGPU** are documented in this file.
 
+## [0.2.1] - 2026-12-25
+
+### Changed
+- **4-bar GPU Status Overlay layout:** Split memory usage out from inline text into dedicated utilization bars underneath each GPU's utilization bar — **dGPU** (utilization + **VRAM** bar) and **iGPU** (utilization + **RAM** bar).
+
+### Added
+- Enabled the native Avalonia GPU Status Overlay and **GPU STATUS OVERLAY** settings card on **Linux**.
+
 ## [0.2.0] - 2026-12-24
 
 ### Added
