@@ -139,7 +139,7 @@ public partial class MainWindow : Window
         TglStartup.OffContent = startupLabel;
         RefreshStartupState();
 
-        OverlayCard.IsVisible = OperatingSystem.IsWindows();
+        OverlayCard.IsVisible = true;
         TglGpuOverlay.IsChecked = _config.EnableGpuOverlay;
         RefreshOverlayState();
 
@@ -154,11 +154,6 @@ public partial class MainWindow : Window
 
     public void RefreshOverlayState()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         TglGpuOverlay.IsChecked = _config.EnableGpuOverlay;
         var visible = _isOverlayVisible?.Invoke() == true;
         BtnOverlayToggle.Content = visible ? "Hide" : "Show";

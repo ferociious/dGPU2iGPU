@@ -67,14 +67,11 @@ public partial class App : Application
                 _trayIcon?.Dispose();
             };
 
-            if (OperatingSystem.IsWindows())
+            _telemetryService = new GpuTelemetryService();
+            _telemetryService.Start();
+            if (_config.EnableGpuOverlay)
             {
-                _telemetryService = new GpuTelemetryService();
-                _telemetryService.Start();
-                if (_config.EnableGpuOverlay)
-                {
-                    ShowOverlayWindow();
-                }
+                ShowOverlayWindow();
             }
 
             if (isFirstRun)
@@ -127,15 +124,12 @@ public partial class App : Application
         var settingsItem = new NativeMenuItem("Settings...");
         settingsItem.Click += (_, _) => ShowSettingsWindow();
 
-        if (OperatingSystem.IsWindows())
+        _overlayMenuItem = new NativeMenuItem
         {
-            _overlayMenuItem = new NativeMenuItem
-            {
-                ToggleType = NativeMenuItemToggleType.None,
-            };
-            RefreshOverlayMenuItem();
-            _overlayMenuItem.Click += (_, _) => ToggleOverlayWindow();
-        }
+            ToggleType = NativeMenuItemToggleType.None,
+        };
+        RefreshOverlayMenuItem();
+        _overlayMenuItem.Click += (_, _) => ToggleOverlayWindow();
 
         _startupMenuItem = new NativeMenuItem
         {
@@ -250,7 +244,7 @@ public partial class App : Application
 
     private void ShowOverlayWindow()
     {
-        if (!OperatingSystem.IsWindows() || _telemetryService is null) return;
+        if (_telemetryService is null) return;
         if (_overlayWindow is null)
         {
             _overlayWindow = new GpuOverlayWindow(_telemetryService);
@@ -270,7 +264,6 @@ public partial class App : Application
 
     private void ToggleOverlayWindow()
     {
-        if (!OperatingSystem.IsWindows()) return;
         if (_overlayWindow?.IsVisible == true)
         {
             _overlayWindow.Hide();
