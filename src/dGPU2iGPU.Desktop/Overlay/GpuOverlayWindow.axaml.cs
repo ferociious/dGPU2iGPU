@@ -1,0 +1,410 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+
+namespace dGPU2iGPU.Desktop.Overlay;
+
+public partial class GpuOverlayWindow : Window
+{
+    private const string PausePathData = "M 4,2 L 4,10 M 8,2 L 8,10";
+    private const string PlayPathData = "M 3.2,2.2 L 9.5,6 L 3.2,9.8 Z";
+    private const string ChevDownData = "M 2.5,4.3 L 6,7.8 L 9.5,4.3";
+    private const string ChevUpData = "M 2.5,7.8 L 6,4.3 L 9.5,7.8";
+    private const double BarMaxWidth = 132.0;
+
+    private static readonly IBrush Emerald = Brush.Parse("#34D399");
+    private static readonly IBrush Sky = Brush.Parse("#38BDF8");
+    private static readonly IBrush Amber = Brush.Parse("#FBBF24");
+    private static readonly IBrush Purple = Brush.Parse("#C084FC");
+    private static readonly IBrush Rose = Brush.Parse("#FB7185");
+    private static readonly IBrush Dim = Brush.Parse("#64748B");
+    private static readonly IBrush TextPrimary = Brush.Parse("#F1F5F9");
+    private static readonly IBrush TextMuted = Brush.Parse("#94A3B8");
+
+    private readonly GpuTelemetryService _service;
+    private readonly OverlayState _state;
+    private bool _expanded;
+    private bool _dragging;
+    private PixelPoint _dragStartScreen;
+    private PixelPoint _dragStartWin;
+    private List<QueueItem> _currentQueue = [];
+    private GpuTelemetrySnapshot? _lastSnapshot;
+    private int _dragQueueIdx = -1;
+
+    public event Action? HiddenByUser;
+
+    public GpuOverlayWindow(GpuTelemetryService service)
+    {
+        InitializeComponent();
+        _service = service;
+        _state = OverlayState.Load();
+
+        ApplyOpacity(_state.Opacity ?? 0.85);
+        _service.SnapshotUpdated += OnSnapshot;
+        Opened += OnWindowOpened;
+    }
+
+    private const int DwmwaWindowCornerPreference = 33;
+    private const int DwmwcpRound = 2;
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+    private void ApplyWin11RoundedCorners()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var handle = TryGetPlatformHandle();
+        if (handle is null || handle.Handle == IntPtr.Zero) return;
+        var pref = DwmwcpRound;
+        _ = DwmSetWindowAttribute(handle.Handle, DwmwaWindowCornerPreference, ref pref, sizeof(int));
+    }
+
+    private void OnWindowOpened(object? sender, EventArgs e)
+    {
+        ApplyWin11RoundedCorners();
+        if (_state.X.HasValue && _state.Y.HasValue)
+        {
+            Position = new PixelPoint(_state.X.Value, _state.Y.Value);
+        }
+        else
+        {
+            PlaceDefaultTopRight();
+        }
+    }
+
+    private void PlaceDefaultTopRight()
+    {
+        var screen = Screens.Primary;
+        if (screen is null) return;
+        var area = screen.WorkingArea;
+        var w = Math.Max(360, (int)Math.Ceiling(Bounds.Width * screen.Scaling));
+        Position = new PixelPoint(Math.Max(area.X + 16, area.Right - w - 28), area.Y + 24);
+        SaveCurrentPos();
+    }
+
+    private void SaveCurrentPos()
+    {
+        _state.X = Position.X;
+        _state.Y = Position.Y;
+        _state.Save();
+    }
+
+    private void ApplyOpacity(double alpha)
+    {
+        alpha = Math.Clamp(alpha, 0.5, 0.98);
+        var aByte = (byte)Math.Round(alpha * 255);
+        RootCard.Background = new SolidColorBrush(Color.FromArgb(aByte, 0x11, 0x13, 0x1A));
+        _state.Opacity = alpha;
+        _state.Save();
+    }
+
+    private void OnSnapshot(GpuTelemetrySnapshot snap)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            _lastSnapshot = snap;
+            var accent = snap.IsPaused ? Rose : ResolveBrush(snap.ColorKey);
+            StatusDot.Fill = accent;
+            StatusGlow.Stroke = accent;
+            TitleText.Text = snap.IsPaused ? $"Paused · {snap.Label}" : snap.Label;
+
+            var dCol = snap.IsPaused ? Rose : (snap.DGpuUtil >= 85 ? Amber : (snap.DGpuUtil >= 40 ? Sky : Emerald));
+            DGpuPctText.Text = $"{snap.DGpuUtil}%";
+            DGpuPctText.Foreground = snap.IsPaused ? Rose : (snap.DGpuUtil >= 85 ? Amber : TextPrimary);
+            DGpuBarFill.Width = BarMaxWidth * Math.Clamp(snap.DGpuUtil, 0, 100) / 100.0;
+            DGpuBarFill.Background = dCol;
+            DGpuMetaText.Text = snap.VramTotalGb > 0
+                ? $"{snap.VramUsedGb:0.0}/{snap.VramTotalGb:0}G · {snap.Watts}W"
+                : "no NVIDIA dGPU";
+
+            if (snap.IGpuUtil.HasValue)
+            {
+                var iu = snap.IGpuUtil.Value;
+                var iCol = iu >= 85 ? Amber : (iu >= 40 ? Sky : Emerald);
+                IGpuPctText.Text = $"{iu}%";
+                IGpuBarFill.Width = BarMaxWidth * Math.Clamp(iu, 0, 100) / 100.0;
+                IGpuBarFill.Background = iCol;
+            }
+            else
+            {
+                IGpuPctText.Text = "--%";
+                IGpuBarFill.Width = 0;
+            }
+
+            IGpuMetaText.Text = snap.IGpuMeta;
+
+            if (_expanded)
+            {
+                RenderQueue(SortQueue(snap.QueueItems));
+            }
+        });
+    }
+
+    private List<QueueItem> SortQueue(IReadOnlyList<QueueItem> items)
+    {
+        if (items.Count <= 1 || (items.Count == 1 && items[0].Name == "Queue empty"))
+        {
+            return [.. items];
+        }
+
+        var rank = _state.QueueOrder
+            .Select((name, idx) => (name, idx))
+            .ToDictionary(x => x.name, x => x.idx, StringComparer.OrdinalIgnoreCase);
+
+        return items
+            .OrderBy(i => rank.ContainsKey(i.Name) ? 0 : 1)
+            .ThenBy(i => rank.GetValueOrDefault(i.Name, int.MaxValue))
+            .ToList();
+    }
+
+    private void RenderQueue(List<QueueItem> rows)
+    {
+        if (_currentQueue.SequenceEqual(rows)) return;
+        _currentQueue = [.. rows];
+        QueueListPanel.Children.Clear();
+
+        var isEmpty = rows.Count == 1 && rows[0].Name == "Queue empty";
+        var showArrows = !isEmpty && rows.Count > 1;
+
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var idx = i;
+            var item = rows[i];
+
+            var rowBorder = new Border
+            {
+                CornerRadius = new CornerRadius(7),
+                Padding = new Thickness(6, 4),
+                Background = Brushes.Transparent,
+                Cursor = showArrows ? new Cursor(StandardCursorType.SizeNorthSouth) : Cursor.Default,
+            };
+
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto") };
+
+            var dot = new Ellipse
+            {
+                Width = 6,
+                Height = 6,
+                Fill = ResolveBrush(item.ColorKey),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 8, 0),
+            };
+            Grid.SetColumn(dot, 0);
+            grid.Children.Add(dot);
+
+            var nameLbl = new TextBlock
+            {
+                Text = item.Name,
+                FontSize = 11.5,
+                FontWeight = FontWeight.Medium,
+                Foreground = isEmpty ? TextMuted : TextPrimary,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            Grid.SetColumn(nameLbl, 1);
+            grid.Children.Add(nameLbl);
+
+            var statusLbl = new TextBlock
+            {
+                Text = item.Status,
+                FontSize = 11,
+                Foreground = isEmpty ? Dim : TextMuted,
+                FontFamily = new FontFamily("Cascadia Mono, Consolas"),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(14, 0, showArrows ? 8 : 0, 0),
+            };
+            Grid.SetColumn(statusLbl, 2);
+            grid.Children.Add(statusLbl);
+
+            if (showArrows)
+            {
+                var arrows = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
+                var upBtn = new Button { Classes = { "q-arrow" }, IsEnabled = idx > 0 };
+                upBtn.Content = new Avalonia.Controls.Shapes.Path
+                {
+                    Data = Geometry.Parse(ChevUpData),
+                    Stroke = idx > 0 ? TextMuted : Dim,
+                    StrokeThickness = 1.4,
+                    StrokeLineCap = PenLineCap.Round,
+                    Width = 8,
+                    Height = 8,
+                    Stretch = Stretch.Uniform,
+                };
+                upBtn.Click += (_, _) => MoveQueueItem(idx, idx - 1);
+
+                var downBtn = new Button { Classes = { "q-arrow" }, IsEnabled = idx < rows.Count - 1 };
+                downBtn.Content = new Avalonia.Controls.Shapes.Path
+                {
+                    Data = Geometry.Parse(ChevDownData),
+                    Stroke = idx < rows.Count - 1 ? TextMuted : Dim,
+                    StrokeThickness = 1.4,
+                    StrokeLineCap = PenLineCap.Round,
+                    Width = 8,
+                    Height = 8,
+                    Stretch = Stretch.Uniform,
+                };
+                downBtn.Click += (_, _) => MoveQueueItem(idx, idx + 1);
+
+                arrows.Children.Add(upBtn);
+                arrows.Children.Add(downBtn);
+                Grid.SetColumn(arrows, 3);
+                grid.Children.Add(arrows);
+
+                rowBorder.PointerPressed += (_, e) =>
+                {
+                    if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+                    {
+                        _dragQueueIdx = idx;
+                        e.Handled = true;
+                    }
+                };
+                rowBorder.PointerEntered += (_, _) =>
+                {
+                    if (_dragQueueIdx >= 0 && _dragQueueIdx != idx)
+                    {
+                        var from = _dragQueueIdx;
+                        _dragQueueIdx = idx;
+                        MoveQueueItem(from, idx);
+                    }
+                };
+                rowBorder.PointerReleased += (_, _) => _dragQueueIdx = -1;
+            }
+
+            rowBorder.Child = grid;
+            QueueListPanel.Children.Add(rowBorder);
+        }
+    }
+
+    private void MoveQueueItem(int fromIdx, int toIdx)
+    {
+        if (fromIdx < 0 || fromIdx >= _currentQueue.Count || toIdx < 0 || toIdx >= _currentQueue.Count || fromIdx == toIdx)
+        {
+            return;
+        }
+
+        var list = new List<QueueItem>(_currentQueue);
+        var item = list[fromIdx];
+        list.RemoveAt(fromIdx);
+        list.Insert(toIdx, item);
+        _state.QueueOrder = list.Select(r => r.Name).ToList();
+        _state.Save();
+        RenderQueue(list);
+    }
+
+    private static IBrush ResolveBrush(string? key) => (key ?? string.Empty).ToLowerInvariant() switch
+    {
+        "amber" => Amber,
+        "blue" or "llm" => Sky,
+        "purple" or "other" => Purple,
+        "red" or "paused" => Rose,
+        "dim" => Dim,
+        _ => Emerald,
+    };
+
+    private void OnPauseClick(object? sender, RoutedEventArgs e)
+    {
+        var paused = _service.TogglePause();
+        PauseIcon.Data = Geometry.Parse(paused ? PlayPathData : PausePathData);
+        if (paused)
+        {
+            PauseIcon.Fill = Rose;
+            PauseIcon.Stroke = Rose;
+            PauseIcon.StrokeThickness = 0.8;
+            BtnPause.Classes.Add("paused");
+        }
+        else
+        {
+            PauseIcon.Fill = null;
+            PauseIcon.Stroke = Brush.Parse("#CBD5E1");
+            PauseIcon.StrokeThickness = 1.75;
+            BtnPause.Classes.Remove("paused");
+        }
+
+        if (_lastSnapshot is not null)
+        {
+            OnSnapshot(_lastSnapshot with { IsPaused = paused });
+        }
+    }
+
+    private void OnToggleQueueClick(object? sender, RoutedEventArgs e)
+    {
+        _expanded = !_expanded;
+        QueueDrawer.IsVisible = _expanded;
+        ExpandIcon.Data = Geometry.Parse(_expanded ? ChevUpData : ChevDownData);
+        if (_expanded && _lastSnapshot is not null)
+        {
+            _currentQueue.Clear();
+            RenderQueue(SortQueue(_lastSnapshot.QueueItems));
+        }
+    }
+
+    private void OnHideClick(object? sender, RoutedEventArgs e)
+    {
+        Hide();
+        HiddenByUser?.Invoke();
+    }
+
+    private void OnOpacityClearClick(object? sender, RoutedEventArgs e) => ApplyOpacity(0.65);
+    private void OnOpacityFrostedClick(object? sender, RoutedEventArgs e) => ApplyOpacity(0.85);
+    private void OnOpacitySolidClick(object? sender, RoutedEventArgs e) => ApplyOpacity(0.95);
+
+    private void OnReloadConfigClick(object? sender, RoutedEventArgs e)
+    {
+        _service.ReloadConfig();
+        _currentQueue.Clear();
+    }
+
+    private void OnOpenConfigFolderClick(object? sender, RoutedEventArgs e)
+    {
+        var dir = System.IO.Path.GetDirectoryName(OverlayConfig.SourcesConfigPath)!;
+        try
+        {
+            Directory.CreateDirectory(dir);
+            Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true });
+        }
+        catch { }
+    }
+
+    private void OnResetPositionClick(object? sender, RoutedEventArgs e) => PlaceDefaultTopRight();
+
+    private void OnCardPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && e.Source is not Button)
+        {
+            _dragging = true;
+            _dragStartScreen = this.PointToScreen(e.GetPosition(this));
+            _dragStartWin = Position;
+            e.Pointer.Capture(RootCard);
+        }
+    }
+
+    private void OnCardPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (!_dragging) return;
+        var cur = this.PointToScreen(e.GetPosition(this));
+        Position = new PixelPoint(
+            _dragStartWin.X + (cur.X - _dragStartScreen.X),
+            _dragStartWin.Y + (cur.Y - _dragStartScreen.Y));
+    }
+
+    private void OnCardPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        _dragQueueIdx = -1;
+        if (!_dragging) return;
+        _dragging = false;
+        e.Pointer.Capture(null);
+        SaveCurrentPos();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _service.SnapshotUpdated -= OnSnapshot;
+        base.OnClosed(e);
+    }
+}

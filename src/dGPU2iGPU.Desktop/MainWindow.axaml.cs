@@ -24,6 +24,8 @@ public partial class MainWindow : Window
     private readonly Action? _onSaved;
     private readonly Func<Task>? _onTestSwitch;
     private readonly ISwitchLog? _log;
+    private readonly Action? _onToggleOverlay;
+    private readonly Func<bool>? _isOverlayVisible;
     private readonly LgTvConfig _workingLgTv;
     private readonly SamsungTizenConfig _workingSamsungTv;
     private readonly SonyBraviaConfig _workingSonyTv;
@@ -32,7 +34,14 @@ public partial class MainWindow : Window
     {
     }
 
-    public MainWindow(AppConfig config, string configPath, Action? onSaved = null, Func<Task>? onTestSwitch = null, ISwitchLog? log = null)
+    public MainWindow(
+        AppConfig config,
+        string configPath,
+        Action? onSaved = null,
+        Func<Task>? onTestSwitch = null,
+        ISwitchLog? log = null,
+        Action? onToggleOverlay = null,
+        Func<bool>? isOverlayVisible = null)
     {
         InitializeComponent();
 
@@ -41,6 +50,8 @@ public partial class MainWindow : Window
         _onSaved = onSaved;
         _onTestSwitch = onTestSwitch;
         _log = log;
+        _onToggleOverlay = onToggleOverlay;
+        _isOverlayVisible = isOverlayVisible;
         _workingLgTv = _config.LgTv is not null
             ? new LgTvConfig
             {
@@ -128,6 +139,10 @@ public partial class MainWindow : Window
         TglStartup.OffContent = startupLabel;
         RefreshStartupState();
 
+        OverlayCard.IsVisible = OperatingSystem.IsWindows();
+        TglGpuOverlay.IsChecked = _config.EnableGpuOverlay;
+        RefreshOverlayState();
+
         OnTvBrandChanged();
         UpdateTvControls();
     }
@@ -135,6 +150,33 @@ public partial class MainWindow : Window
     public void RefreshStartupState()
     {
         TglStartup.IsChecked = PlatformServices.IsStartupEnabled();
+    }
+
+    public void RefreshOverlayState()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        TglGpuOverlay.IsChecked = _config.EnableGpuOverlay;
+        var visible = _isOverlayVisible?.Invoke() == true;
+        BtnOverlayToggle.Content = visible ? "Hide" : "Show";
+        LblOverlayStatus.Text = visible
+            ? $"Native overlay visible · config: {OverlayLauncher.GetSourcesConfigPath()}"
+            : $"Hidden · config: {OverlayLauncher.GetSourcesConfigPath()}";
+        LblOverlayStatus.Foreground = visible ? Brush.Parse("#34D399") : Brush.Parse("#94A3B8");
+    }
+
+    private void OnEditOverlayConfigClick(object? sender, RoutedEventArgs e)
+    {
+        OverlayLauncher.OpenSourcesConfig(_config, _log);
+    }
+
+    private void OnOverlayToggleClick(object? sender, RoutedEventArgs e)
+    {
+        _onToggleOverlay?.Invoke();
+        RefreshOverlayState();
     }
 
     private void OnTvBrandChanged()
@@ -315,6 +357,7 @@ public partial class MainWindow : Window
             _config.EnableInputSwitch = true;
             _config.ShowGpuModeInTray = true;
             _config.EnableGameWatcher = TglGameWatcher.IsChecked == true;
+            _config.EnableGpuOverlay = TglGpuOverlay.IsChecked == true;
             _config.WatchedGames = (TxtWatchedGames.Text ?? string.Empty)
                 .Split([',', ';', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -332,6 +375,7 @@ public partial class MainWindow : Window
             ConfigStore.Save(_config, _configPath);
             PlatformServices.SetStartup(TglStartup.IsChecked == true, _log);
             RefreshStartupState();
+            RefreshOverlayState();
             _onSaved?.Invoke();
             LblPairStatus.IsVisible = true;
             LblPairStatus.Foreground = Brush.Parse("#34D399");

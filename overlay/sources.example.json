@@ -1,0 +1,73 @@
+{
+  "$comment": "Copy to %LOCALAPPDATA%\\dGPU2iGPU\\sources.json (or pass --config <path>). Every field is optional.",
+  "gpu_label": "",
+  "poll_interval_s": 2.0,
+  "igpu_interval_s": 4.0,
+  "vram_busy_gb": 1.5,
+  "util_busy_pct": 10,
+  "pause_flag_files": [
+    "~/.local/state/gpu-pause.flag"
+  ],
+  "pause_match": [],
+  "pause_exclude": [
+    "dwm.exe",
+    "csrss.exe",
+    "explorer.exe",
+    "winlogon.exe",
+    "lsass.exe",
+    "searchhost.exe",
+    "startmenuexperiencehost.exe",
+    "shellexperiencehost.exe",
+    "textinputhost.exe",
+    "msedgewebview2.exe",
+    "nvidia overlay.exe",
+    "nvcontainer.exe",
+    "dgpu2igpu"
+  ],
+  "workloads": [
+    { "match": "comfyui", "label": "ComfyUI", "color": "amber" },
+    { "match": "llama-server", "label": "LLM", "color": "blue" },
+    { "match": "ollama", "label": "Ollama", "color": "blue" },
+    { "match": "vllm", "label": "vLLM", "color": "blue" },
+    { "match": "blender", "label": "Blender", "color": "amber" },
+    { "match": "ffmpeg", "label": "FFmpeg", "color": "purple" },
+    { "match": "obs64", "label": "OBS", "color": "purple" }
+  ],
+  "sources": [
+    {
+      "type": "http_json",
+      "mode": "ai_control",
+      "name": "Local AI",
+      "url": "http://127.0.0.1:7800/status",
+      "interval_s": 2.0,
+      "color": "blue",
+      "enabled": false
+    },
+    {
+      "type": "http_health",
+      "name": "Remote LLM",
+      "url": "http://192.168.1.100:8081/health",
+      "interval_s": 6.0,
+      "enabled": false
+    },
+    {
+      "type": "http_json",
+      "mode": "comfyui_queue",
+      "name": "ComfyUI",
+      "url": "http://127.0.0.1:8188/queue",
+      "interval_s": 3.0,
+      "color": "amber",
+      "enabled": false
+    },
+    {
+      "type": "ssh_sqlite",
+      "name": "Job Queue",
+      "host": "user@server",
+      "db_path": "/path/to/jobs.db",
+      "query": "SELECT id, status, title FROM jobs WHERE status IN ('queued','processing') ORDER BY updated_at DESC LIMIT 6",
+      "interval_s": 15.0,
+      "color": "amber",
+      "enabled": false
+    }
+  ]
+}

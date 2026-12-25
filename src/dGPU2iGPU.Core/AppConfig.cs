@@ -49,6 +49,12 @@ public sealed class AppConfig
     /// <summary>Process names (without .exe) that trigger automatic dGPU switching when <see cref="EnableGameWatcher"/> is true.</summary>
     public List<string> WatchedGames { get; set; } = [];
 
+    /// <summary>Launch the standalone GPU status overlay pill with dGPU2iGPU (Windows).</summary>
+    public bool EnableGpuOverlay { get; set; }
+
+    /// <summary>Optional path override to gpu-overlay.pyw. Empty auto-detects next to the app or repo.</summary>
+    public string GpuOverlayScriptPath { get; set; } = string.Empty;
+
     /// <summary>How long the confirmation toast stays on screen.</summary>
     public int ToastDurationMs { get; set; } = 3000;
 

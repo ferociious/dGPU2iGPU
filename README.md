@@ -16,7 +16,13 @@ Switch your desktop between your **discrete GPU (dGPU)** and **integrated GPU (i
   - **Samsung Tizen TVs & Odyssey OLED Smart Monitors:** Local WebSocket (`wss://:8002`) pairing + `KEY_HDMI1`–`KEY_HDMI4`.
   - **Sony Bravia TVs (A90K, etc.):** Local HTTP JSON-RPC (`/sony/avContent` with Pre-Shared Key).
 - **Game Auto-Switcher:** Auto-switches to your dGPU when a watched game launches and reverts to your iGPU when you exit. Includes a one-click **Scan Games** (Steam & Epic Games) + **Add `.exe`...** picker.
-- **Portable & private:** Zero telemetry, no account required. Settings are stored locally in `%LOCALAPPDATA%\dGPU2iGPU\config.json` (Windows) or `~/.config/dGPU2iGPU/config.json` (Linux).
+- **Native GPU Status Overlay *(Windows 11)*:** Built-in, always-on-top frosted Acrylic glass pill with zero external dependencies:
+  - Live **dGPU** (`nvidia-smi`: utilization, VRAM, watts) and **iGPU** (AMD Radeon via Windows GPU Engine counters) rounded bars.
+  - **Active workload title** — automatically detects which process is actively using the GPU (via per-PID utilization counters) and maps it through optional `workloads` rules.
+  - **Real Pause / Resume** — suspends/resumes active GPU compute processes (`NtSuspendProcess` / `NtResumeProcess`) while holding VRAM warm, and writes `~/.local/state/gpu-pause.flag` for optional script integration.
+  - **Collapsible Pending Queue drawer** — monitors optional user-configured sources in `sources.json` (`http_json`, `http_health`, `ssh_sqlite`) with drag & `↑`/`↓` reordering persisted across restarts.
+  - **Single tray icon** — toggle visibility directly from the `dG` / `iG` tray menu or Settings (**GPU STATUS OVERLAY**).
+- **Portable & private:** Zero telemetry, no account required. Settings are stored locally in `%LOCALAPPDATA%\dGPU2iGPU\config.json` (Windows) or `~/.config/dGPU2iGPU/config.json` (Linux). Optional overlay sources live in `%LOCALAPPDATA%\dGPU2iGPU\sources.json`.
 
 ---
 

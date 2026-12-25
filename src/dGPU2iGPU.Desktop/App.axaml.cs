@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using dGPU2iGPU.Core;
+using dGPU2iGPU.Desktop.Overlay;
 using dGPU2iGPU.Desktop.Platform;
 
 namespace dGPU2iGPU.Desktop;
@@ -21,12 +22,15 @@ public partial class App : Application
     private TrayIcon? _trayIcon;
     private NativeMenuItem? _statusMenuItem;
     private NativeMenuItem? _toggleMenuItem;
+    private NativeMenuItem? _overlayMenuItem;
     private NativeMenuItem? _startupMenuItem;
     private WindowsGlobalHotkey? _hotkey;
     private DispatcherTimer? _pollTimer;
     private DispatcherTimer? _trayClickTimer;
     private int _trayClickCount;
     private MainWindow? _settingsWindow;
+    private GpuTelemetryService? _telemetryService;
+    private GpuOverlayWindow? _overlayWindow;
     private bool _busy;
     private bool _gameTriggeredSwitch;
     private string? _activeWatchedGame;
@@ -58,8 +62,20 @@ public partial class App : Application
             {
                 _pollTimer?.Stop();
                 _hotkey?.Dispose();
+                _overlayWindow?.Close();
+                _telemetryService?.Dispose();
                 _trayIcon?.Dispose();
             };
+
+            if (OperatingSystem.IsWindows())
+            {
+                _telemetryService = new GpuTelemetryService();
+                _telemetryService.Start();
+                if (_config.EnableGpuOverlay)
+                {
+                    ShowOverlayWindow();
+                }
+            }
 
             if (isFirstRun)
             {
@@ -111,6 +127,16 @@ public partial class App : Application
         var settingsItem = new NativeMenuItem("Settings...");
         settingsItem.Click += (_, _) => ShowSettingsWindow();
 
+        if (OperatingSystem.IsWindows())
+        {
+            _overlayMenuItem = new NativeMenuItem
+            {
+                ToggleType = NativeMenuItemToggleType.None,
+            };
+            RefreshOverlayMenuItem();
+            _overlayMenuItem.Click += (_, _) => ToggleOverlayWindow();
+        }
+
         _startupMenuItem = new NativeMenuItem
         {
             // Win32 tray menus ignore CheckBox marks; Windows gets a ✓ in the header instead.
@@ -133,6 +159,11 @@ public partial class App : Application
         menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(_toggleMenuItem);
         menu.Items.Add(settingsItem);
+        if (_overlayMenuItem is not null)
+        {
+            menu.Items.Add(_overlayMenuItem);
+        }
+
         menu.Items.Add(_startupMenuItem);
         menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(exitItem);
@@ -177,12 +208,20 @@ public partial class App : Application
         if (_settingsWindow is not null)
         {
             _settingsWindow.RefreshStartupState();
+            _settingsWindow.RefreshOverlayState();
             _settingsWindow.Show();
             _settingsWindow.Activate();
             return;
         }
 
-        _settingsWindow = new MainWindow(_config, _configPath, OnSettingsSaved, () => ToggleAsync(), _log);
+        _settingsWindow = new MainWindow(
+            _config,
+            _configPath,
+            OnSettingsSaved,
+            () => ToggleAsync(),
+            _log,
+            onToggleOverlay: ToggleOverlayWindow,
+            isOverlayVisible: () => _overlayWindow?.IsVisible == true);
         _settingsWindow.Closing += (_, e) =>
         {
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime)
@@ -200,12 +239,60 @@ public partial class App : Application
         RebuildEngine();
         RegisterGlobalHotkey();
         RefreshStartupMenuItem();
+        RefreshOverlayMenuItem();
         if (_toggleMenuItem is not null)
         {
             _toggleMenuItem.Header = $"Toggle Display ({_config.Hotkey})";
         }
 
         UpdateTrayVisuals();
+    }
+
+    private void ShowOverlayWindow()
+    {
+        if (!OperatingSystem.IsWindows() || _telemetryService is null) return;
+        if (_overlayWindow is null)
+        {
+            _overlayWindow = new GpuOverlayWindow(_telemetryService);
+            _overlayWindow.HiddenByUser += () =>
+            {
+                _config.EnableGpuOverlay = false;
+                try { ConfigStore.Save(_config, _configPath); } catch { }
+                RefreshOverlayMenuItem();
+                _settingsWindow?.RefreshOverlayState();
+            };
+        }
+
+        _overlayWindow.Show();
+        RefreshOverlayMenuItem();
+        _settingsWindow?.RefreshOverlayState();
+    }
+
+    private void ToggleOverlayWindow()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        if (_overlayWindow?.IsVisible == true)
+        {
+            _overlayWindow.Hide();
+            _config.EnableGpuOverlay = false;
+        }
+        else
+        {
+            _config.EnableGpuOverlay = true;
+            ShowOverlayWindow();
+        }
+
+        try { ConfigStore.Save(_config, _configPath); } catch { }
+        RefreshOverlayMenuItem();
+        _settingsWindow?.RefreshOverlayState();
+    }
+
+    private void RefreshOverlayMenuItem()
+    {
+        if (_overlayMenuItem is null) return;
+        var visible = _overlayWindow?.IsVisible == true;
+        _overlayMenuItem.IsChecked = visible;
+        _overlayMenuItem.Header = visible ? "✓ GPU Overlay" : "GPU Overlay";
     }
 
     private void RefreshStartupMenuItem()

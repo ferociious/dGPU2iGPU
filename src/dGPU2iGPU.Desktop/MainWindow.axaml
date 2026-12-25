@@ -3,7 +3,7 @@
         x:Class="dGPU2iGPU.Desktop.MainWindow"
         Title="dGPU2iGPU"
         Width="520"
-        Height="560"
+        Height="610"
         CanResize="False"
         WindowStartupLocation="CenterScreen"
         TransparencyLevelHint="AcrylicBlur,Mica,Blur,Transparent"
@@ -98,6 +98,21 @@
                      CornerRadius="6"
                      AcceptsReturn="False" />
             <TextBlock x:Name="LblGameScanStatus" FontSize="11.5" Foreground="#94A3B8" IsVisible="False" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+
+        <!-- GPU Overlay Card -->
+        <Border x:Name="OverlayCard" Classes="glass-card">
+          <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="*,Auto,Auto">
+              <TextBlock Grid.Column="0" Classes="section-title" Text="GPU STATUS OVERLAY" Margin="0" VerticalAlignment="Center" />
+              <Button Grid.Column="1" x:Name="BtnOverlayConfig" Classes="glass-btn" Content="Edit sources.json" Click="OnEditOverlayConfigClick" Margin="0,0,8,0" Padding="10,4" />
+              <Button Grid.Column="2" x:Name="BtnOverlayToggle" Classes="glass-btn" Content="Launch" Click="OnOverlayToggleClick" Padding="10,4" />
+            </Grid>
+            <ToggleSwitch x:Name="TglGpuOverlay"
+                          OnContent="Start GPU status overlay pill with dGPU2iGPU"
+                          OffContent="Start GPU status overlay pill with dGPU2iGPU" />
+            <TextBlock x:Name="LblOverlayStatus" FontSize="11.5" Foreground="#94A3B8" TextWrapping="Wrap" />
           </StackPanel>
         </Border>
 

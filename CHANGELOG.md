@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to **dGPU2iGPU** are documented in this file.
+
+## [0.2.0] - 2026-12-24
+
+### Added
+- **Native GPU Status Overlay (Windows 11)** built directly into `dGPU2iGPU.Desktop` (zero Python dependency, single process, single `dG` / `iG` tray icon):
+  - Always-on-top frosted **Acrylic** glass pill with native Win11 rounded corners (`DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND`).
+  - Live **dGPU** utilization, VRAM, and power draw (`nvidia-smi`) plus **AMD Radeon iGPU** utilization and dedicated memory via Windows GPU Engine performance counters.
+  - **Per-PID active workload detection** — titles itself after whichever app is actually computing on the GPU (using configurable `workloads` rules, or auto-formatted executable name).
+  - **Real Pause / Resume** — suspends/resumes active non-system GPU compute processes via `NtSuspendProcess` / `NtResumeProcess` while keeping VRAM warm, toggling `~/.local/state/gpu-pause.flag`.
+  - **Collapsible Pending Queue drawer** — displays pending items from optional user-configured sources (`http_json`, `http_health`, `ssh_sqlite`) with drag-and-drop and `↑`/`↓` reordering persisted across restarts.
+  - **Crisp Fluent vector icons** (Pause/Play, Minimize, Expand/Collapse) with borderless hover states, bundled `Inter` font, and right-click context menu (opacity presets, reload config, open config folder, reset position, hide).
+- **Generic `sources.json` configuration** (`%LOCALAPPDATA%\dGPU2iGPU\sources.json`) — clicking **Edit sources.json** in Settings now generates a clean, ready-to-edit starter template.
+- **Standalone Python fallback overlay** in `overlay/gpu-overlay.pyw` with matching `sources.json` support and `--no-tray` flag.
+- **Settings & tray integration:** New **GPU STATUS OVERLAY** card in Settings (`Show`/`Hide`, `Edit sources.json`, startup toggle) and **`GPU Overlay`** toggle in the system tray menu.
+
+## [0.1.1] - 2026-12-19
+
+### Added
+- GitHub Actions release workflow building self-contained `win-x64` and `linux-x64` single-file executables.
+
+### Fixed
+- Reliable **Start with Windows** toggle (Registry API, `StartupApproved\Run`-aware) and visible tray check state.
+
+## [0.1.0] - 2026-12-17
+
+### Added
+- Initial release with `Ctrl+Shift+G` hotkey toggle, live `dG` / `iG` tray icon, DDC/CI monitor switching, LG webOS / Samsung Tizen / Sony Bravia LAN TV switching, and Game Auto-Switcher (Steam & Epic Games scanner).
