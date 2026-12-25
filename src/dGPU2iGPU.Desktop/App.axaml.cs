@@ -323,6 +323,17 @@ public partial class App : Application
         _busy = true;
         try
         {
+            if (_engine.CurrentMode == GpuMode.DGpu &&
+                _telemetryService?.LastSnapshot is { } snap &&
+                snap.VramUsedGb >= _telemetryService.Config.VramBusyGb)
+            {
+                _log.Warn($"Switching from dGPU while {snap.Label} is using {snap.VramUsedGb:0.0}G VRAM.");
+                if (_trayIcon is not null)
+                {
+                    _trayIcon.ToolTipText = $"Warning: {snap.Label} using {snap.VramUsedGb:0.0}G VRAM";
+                }
+            }
+
             await _engine.ToggleAsync();
             UpdateTrayVisuals();
         }

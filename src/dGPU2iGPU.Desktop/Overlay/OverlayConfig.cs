@@ -109,6 +109,7 @@ public sealed class OverlayState
     [JsonPropertyName("locked")] public bool Locked { get; set; }
     [JsonPropertyName("compact")] public bool Compact { get; set; }
     [JsonPropertyName("auto_hide_fullscreen")] public bool AutoHideFullscreen { get; set; }
+    [JsonPropertyName("click_through")] public bool ClickThrough { get; set; }
     [JsonPropertyName("queue_order")] public List<string> QueueOrder { get; set; } = [];
 
     public static OverlayState Load()

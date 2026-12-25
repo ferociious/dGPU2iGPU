@@ -42,6 +42,7 @@ public sealed class GpuTelemetryService : IDisposable
     private bool _paused;
 
     public event Action<GpuTelemetrySnapshot>? SnapshotUpdated;
+    public GpuTelemetrySnapshot? LastSnapshot { get; private set; }
     public bool IsPaused => _paused;
     public OverlayConfig Config => _config;
 
@@ -216,9 +217,11 @@ public sealed class GpuTelemetryService : IDisposable
                 queue.Add(new QueueItem("Queue empty", "nothing waiting", "idle"));
             }
 
-            SnapshotUpdated?.Invoke(new GpuTelemetrySnapshot(
+            var snapshot = new GpuTelemetrySnapshot(
                 label, colorKey, util, vramUsedGb, vramTotalGb, watts, _igpuUtil, _igpuMeta, queue, _paused,
-                _igpuUsedGb, _igpuTotalGb, tempC));
+                _igpuUsedGb, _igpuTotalGb, tempC);
+            LastSnapshot = snapshot;
+            SnapshotUpdated?.Invoke(snapshot);
 
             try
             {

@@ -34,6 +34,7 @@ public partial class GpuOverlayWindow : Window
     private bool _locked;
     private bool _compact;
     private bool _autoHideFullscreen;
+    private bool _clickThrough;
     private bool _hiddenByFullscreen;
     private bool _dragging;
     private PixelPoint _dragStartScreen;
@@ -56,6 +57,7 @@ public partial class GpuOverlayWindow : Window
         _locked = _state.Locked;
         _compact = _state.Compact;
         _autoHideFullscreen = _state.AutoHideFullscreen;
+        _clickThrough = _state.ClickThrough;
         ApplyCompactMode();
         UpdateMenuLabels();
 
@@ -75,6 +77,7 @@ public partial class GpuOverlayWindow : Window
         MenuLockPosition.Header = _locked ? "Unlock Position" : "Lock Position";
         MenuCompactMode.Header = _compact ? "Full Mode (4 bars)" : "Compact Mode";
         MenuAutoHideFullscreen.Header = _autoHideFullscreen ? "✓ Auto-Hide in Fullscreen" : "Auto-Hide in Fullscreen";
+        MenuClickThrough.Header = _clickThrough ? "✓ Click-Through Mode" : "Click-Through Mode";
     }
 
     private const int DwmwaWindowCornerPreference = 33;
@@ -90,6 +93,38 @@ public partial class GpuOverlayWindow : Window
         if (handle is null || handle.Handle == IntPtr.Zero) return;
         var pref = DwmwcpRound;
         _ = DwmSetWindowAttribute(handle.Handle, DwmwaWindowCornerPreference, ref pref, sizeof(int));
+        ApplyClickThroughStyle(handle.Handle, _clickThrough);
+    }
+
+    private const int GwlExStyle = -20;
+    private const int WsExLayered = 0x80000;
+    private const int WsExTransparent = 0x20;
+
+    [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+    [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+
+    private static void ApplyClickThroughStyle(IntPtr hwnd, bool enable)
+    {
+        var style = GetWindowLong(hwnd, GwlExStyle);
+        if (enable)
+            style |= WsExLayered | WsExTransparent;
+        else
+            style &= ~WsExTransparent;
+        _ = SetWindowLong(hwnd, GwlExStyle, style);
+    }
+
+    public void SetClickThrough(bool enable)
+    {
+        _clickThrough = enable;
+        _state.ClickThrough = enable;
+        _state.Save();
+        if (OperatingSystem.IsWindows())
+        {
+            var handle = TryGetPlatformHandle();
+            if (handle is not null && handle.Handle != IntPtr.Zero)
+                ApplyClickThroughStyle(handle.Handle, enable);
+        }
+        UpdateMenuLabels();
     }
 
     private void OnWindowOpened(object? sender, EventArgs e)
@@ -484,7 +519,7 @@ public partial class GpuOverlayWindow : Window
         UpdateMenuLabels();
     }
 
-    [StructLayout(LayoutKind.Sequential)]
+    private void OnToggleClickThroughClick(object? sender, RoutedEventArgs e) => SetClickThrough(!_clickThrough);
     private struct WinRect { public int Left, Top, Right, Bottom; }
 
     [StructLayout(LayoutKind.Sequential)]
