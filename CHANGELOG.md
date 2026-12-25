@@ -2,6 +2,12 @@
 
 All notable changes to **dGPU2iGPU** are documented in this file.
 
+## [0.2.3] - 2026-12-25
+
+### Added
+- **Click-Through overlay mode** — Right-click menu and **Overlay Click-Through** system tray toggle using `WS_EX_LAYERED | WS_EX_TRANSPARENT` on Windows so mouse clicks pass through the pill while gaming, persisted in overlay state.
+- **Pre-switch VRAM warning** — Logs a warning and updates the tray tooltip when toggling off `dGPU` while an active workload exceeds `vram_busy_gb`.
+
 ## [0.2.2] - 2026-12-25
 
 ### Added

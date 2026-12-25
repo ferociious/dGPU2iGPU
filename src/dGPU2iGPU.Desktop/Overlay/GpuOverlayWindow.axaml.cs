@@ -113,6 +113,8 @@ public partial class GpuOverlayWindow : Window
         _ = SetWindowLong(hwnd, GwlExStyle, style);
     }
 
+    public bool IsClickThrough => _clickThrough;
+
     public void SetClickThrough(bool enable)
     {
         _clickThrough = enable;

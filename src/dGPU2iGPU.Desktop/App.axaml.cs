@@ -23,6 +23,7 @@ public partial class App : Application
     private NativeMenuItem? _statusMenuItem;
     private NativeMenuItem? _toggleMenuItem;
     private NativeMenuItem? _overlayMenuItem;
+    private NativeMenuItem? _clickThroughMenuItem;
     private NativeMenuItem? _startupMenuItem;
     private WindowsGlobalHotkey? _hotkey;
     private DispatcherTimer? _pollTimer;
@@ -131,6 +132,18 @@ public partial class App : Application
         RefreshOverlayMenuItem();
         _overlayMenuItem.Click += (_, _) => ToggleOverlayWindow();
 
+        _clickThroughMenuItem = new NativeMenuItem
+        {
+            Header = "Overlay Click-Through",
+            ToggleType = NativeMenuItemToggleType.None,
+        };
+        _clickThroughMenuItem.Click += (_, _) =>
+        {
+            if (_overlayWindow is null) return;
+            _overlayWindow.SetClickThrough(!_overlayWindow.IsClickThrough);
+            RefreshOverlayMenuItem();
+        };
+
         _startupMenuItem = new NativeMenuItem
         {
             // Win32 tray menus ignore CheckBox marks; Windows gets a ✓ in the header instead.
@@ -156,6 +169,10 @@ public partial class App : Application
         if (_overlayMenuItem is not null)
         {
             menu.Items.Add(_overlayMenuItem);
+        }
+        if (_clickThroughMenuItem is not null)
+        {
+            menu.Items.Add(_clickThroughMenuItem);
         }
 
         menu.Items.Add(_startupMenuItem);
@@ -282,10 +299,18 @@ public partial class App : Application
 
     private void RefreshOverlayMenuItem()
     {
-        if (_overlayMenuItem is null) return;
-        var visible = _overlayWindow?.IsVisible == true;
-        _overlayMenuItem.IsChecked = visible;
-        _overlayMenuItem.Header = visible ? "✓ GPU Overlay" : "GPU Overlay";
+        if (_overlayMenuItem is not null)
+        {
+            var visible = _overlayWindow?.IsVisible == true;
+            _overlayMenuItem.IsChecked = visible;
+            _overlayMenuItem.Header = visible ? "✓ GPU Overlay" : "GPU Overlay";
+        }
+        if (_clickThroughMenuItem is not null)
+        {
+            var ct = _overlayWindow?.IsClickThrough == true;
+            _clickThroughMenuItem.IsChecked = ct;
+            _clickThroughMenuItem.Header = ct ? "✓ Overlay Click-Through" : "Overlay Click-Through";
+        }
     }
 
     private void RefreshStartupMenuItem()
