@@ -21,6 +21,9 @@ public sealed class GpuTelemetryService : IDisposable
     [DllImport("ntdll.dll")]
     private static extern int NtResumeProcess(IntPtr processHandle);
 
+    [DllImport("libc", EntryPoint = "kill", SetLastError = true)]
+    private static extern int LinuxKill(int pid, int sig);
+
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(3) };
     private readonly Dictionary<int, (DateTimeOffset Last, List<QueueItem> Rows)> _sourceCache = [];
     private readonly List<int> _suspendedPids = [];
@@ -155,9 +158,21 @@ public sealed class GpuTelemetryService : IDisposable
                 gpuLabel = _gpuLabel;
             }
 
-            var (vramUsedGb, vramTotalGb, util, watts) = SampleNvidiaSmi();
+            var (vramUsedGb, vramTotalGb, util, watts, tempC) = SampleNvidiaSmi();
 
-            if (!string.IsNullOrEmpty(_igpuLuid) && (DateTimeOffset.UtcNow - _lastIgpu).TotalSeconds >= Math.Max(1.0, cfg.IgpuIntervalS))
+            if (OperatingSystem.IsLinux() && (DateTimeOffset.UtcNow - _lastIgpu).TotalSeconds >= Math.Max(1.0, cfg.IgpuIntervalS))
+            {
+                var (lu, lUsedGb, lTotalGb) = SampleLinuxAmdIgpu();
+                if (lu.HasValue) _igpuUtil = lu.Value;
+                if (lTotalGb > 0)
+                {
+                    _igpuUsedGb = lUsedGb;
+                    _igpuTotalGb = lTotalGb;
+                    _igpuMeta = $"{lUsedGb:0.0}/{lTotalGb:0.0}G";
+                }
+                _lastIgpu = DateTimeOffset.UtcNow;
+            }
+            else if (!string.IsNullOrEmpty(_igpuLuid) && (DateTimeOffset.UtcNow - _lastIgpu).TotalSeconds >= Math.Max(1.0, cfg.IgpuIntervalS))
             {
                 var (iu, dedGb) = SampleIgpu(_igpuLuid);
                 if (iu.HasValue) _igpuUtil = iu.Value;
@@ -203,7 +218,7 @@ public sealed class GpuTelemetryService : IDisposable
 
             SnapshotUpdated?.Invoke(new GpuTelemetrySnapshot(
                 label, colorKey, util, vramUsedGb, vramTotalGb, watts, _igpuUtil, _igpuMeta, queue, _paused,
-                _igpuUsedGb, _igpuTotalGb));
+                _igpuUsedGb, _igpuTotalGb, tempC));
 
             try
             {
@@ -297,18 +312,56 @@ public sealed class GpuTelemetryService : IDisposable
         return name.Length > 18 ? name[..18].Trim() : name;
     }
 
-    private static (double VramUsedGb, double VramTotalGb, int Util, int Watts) SampleNvidiaSmi()
+    private static (double VramUsedGb, double VramTotalGb, int Util, int Watts, int TempC) SampleNvidiaSmi()
     {
-        var raw = RunNvidiaSmi("memory.used,memory.total,utilization.gpu,power.draw", computeApps: false);
-        if (string.IsNullOrWhiteSpace(raw)) return (0, 0, 0, 0);
+        var raw = RunNvidiaSmi("memory.used,memory.total,utilization.gpu,power.draw,temperature.gpu", computeApps: false);
+        if (string.IsNullOrWhiteSpace(raw)) return (0, 0, 0, 0, 0);
         var parts = raw.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)[0].Split(',');
-        if (parts.Length < 4) return (0, 0, 0, 0);
+        if (parts.Length < 4) return (0, 0, 0, 0, 0);
 
         double.TryParse(parts[0].Trim(), out var usedMb);
         double.TryParse(parts[1].Trim(), out var totalMb);
         double.TryParse(parts[2].Trim(), out var util);
         double.TryParse(parts[3].Trim(), out var watts);
-        return (usedMb / 1024.0, totalMb / 1024.0, (int)Math.Round(util), (int)Math.Round(watts));
+        var tempC = 0;
+        if (parts.Length >= 5 && double.TryParse(parts[4].Trim(), out var t)) tempC = (int)Math.Round(t);
+        return (usedMb / 1024.0, totalMb / 1024.0, (int)Math.Round(util), (int)Math.Round(watts), tempC);
+    }
+
+    private static (int? Util, double UsedGb, double TotalGb) SampleLinuxAmdIgpu()
+    {
+        try
+        {
+            const string drm = "/sys/class/drm";
+            if (!Directory.Exists(drm)) return (null, 0, 0);
+            foreach (var card in Directory.GetDirectories(drm, "card*"))
+            {
+                var dev = Path.Combine(card, "device");
+                var vendorPath = Path.Combine(dev, "vendor");
+                if (!File.Exists(vendorPath)) continue;
+                var vendor = File.ReadAllText(vendorPath).Trim();
+                if (!vendor.Equals("0x1002", StringComparison.OrdinalIgnoreCase)) continue;
+
+                int? util = null;
+                var busyPath = Path.Combine(dev, "gpu_busy_percent");
+                if (File.Exists(busyPath) && int.TryParse(File.ReadAllText(busyPath).Trim(), out var b))
+                {
+                    util = b;
+                }
+
+                double usedGb = 0, totalGb = 0;
+                var usedPath = Path.Combine(dev, "mem_info_vram_used");
+                var totalPath = Path.Combine(dev, "mem_info_vram_total");
+                if (File.Exists(usedPath) && double.TryParse(File.ReadAllText(usedPath).Trim(), out var uBytes))
+                    usedGb = uBytes / (1024.0 * 1024.0 * 1024.0);
+                if (File.Exists(totalPath) && double.TryParse(File.ReadAllText(totalPath).Trim(), out var tBytes))
+                    totalGb = tBytes / (1024.0 * 1024.0 * 1024.0);
+
+                return (util, usedGb, totalGb);
+            }
+        }
+        catch { }
+        return (null, 0, 0);
     }
 
     private static List<(int Pid, string Name, double MemMb)> ParseComputeApps()
@@ -577,6 +630,13 @@ public sealed class GpuTelemetryService : IDisposable
 
     private static bool SetProcessSuspended(int pid, bool suspend)
     {
+        if (OperatingSystem.IsLinux())
+        {
+            const int sigStop = 19;
+            const int sigCont = 18;
+            return LinuxKill(pid, suspend ? sigStop : sigCont) == 0;
+        }
+
         if (!OperatingSystem.IsWindows()) return false;
         var handle = OpenProcess(ProcessSuspendResume, false, pid);
         if (handle == IntPtr.Zero) return false;

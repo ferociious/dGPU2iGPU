@@ -31,6 +31,10 @@ public partial class GpuOverlayWindow : Window
     private readonly GpuTelemetryService _service;
     private readonly OverlayState _state;
     private bool _expanded;
+    private bool _locked;
+    private bool _compact;
+    private bool _autoHideFullscreen;
+    private bool _hiddenByFullscreen;
     private bool _dragging;
     private PixelPoint _dragStartScreen;
     private PixelPoint _dragStartWin;
@@ -40,15 +44,37 @@ public partial class GpuOverlayWindow : Window
 
     public event Action? HiddenByUser;
 
+    [Obsolete("Designer/XAML loader only.")]
+    public GpuOverlayWindow() : this(new GpuTelemetryService()) { }
+
     public GpuOverlayWindow(GpuTelemetryService service)
     {
         InitializeComponent();
         _service = service;
         _state = OverlayState.Load();
 
+        _locked = _state.Locked;
+        _compact = _state.Compact;
+        _autoHideFullscreen = _state.AutoHideFullscreen;
+        ApplyCompactMode();
+        UpdateMenuLabels();
+
         ApplyOpacity(_state.Opacity ?? 0.85);
         _service.SnapshotUpdated += OnSnapshot;
         Opened += OnWindowOpened;
+    }
+
+    private void ApplyCompactMode()
+    {
+        MeterDivider.IsVisible = !_compact;
+        MeterGrid.IsVisible = !_compact;
+    }
+
+    private void UpdateMenuLabels()
+    {
+        MenuLockPosition.Header = _locked ? "Unlock Position" : "Lock Position";
+        MenuCompactMode.Header = _compact ? "Full Mode (4 bars)" : "Compact Mode";
+        MenuAutoHideFullscreen.Header = _autoHideFullscreen ? "✓ Auto-Hide in Fullscreen" : "Auto-Hide in Fullscreen";
     }
 
     private const int DwmwaWindowCornerPreference = 33;
@@ -109,6 +135,22 @@ public partial class GpuOverlayWindow : Window
     {
         Dispatcher.UIThread.Post(() =>
         {
+            if (_autoHideFullscreen)
+            {
+                var fs = IsForegroundFullscreen();
+                if (fs && IsVisible)
+                {
+                    _hiddenByFullscreen = true;
+                    Hide();
+                    return;
+                }
+                if (!fs && _hiddenByFullscreen)
+                {
+                    _hiddenByFullscreen = false;
+                    Show();
+                }
+            }
+
             _lastSnapshot = snap;
             var accent = snap.IsPaused ? Rose : ResolveBrush(snap.ColorKey);
             StatusDot.Fill = accent;
@@ -120,7 +162,16 @@ public partial class GpuOverlayWindow : Window
             DGpuPctText.Foreground = snap.IsPaused ? Rose : (snap.DGpuUtil >= 85 ? Amber : TextPrimary);
             DGpuBarFill.Width = BarMaxWidth * Math.Clamp(snap.DGpuUtil, 0, 100) / 100.0;
             DGpuBarFill.Background = dCol;
-            DGpuMetaText.Text = snap.VramTotalGb > 0 ? $"{snap.Watts}W" : "no NVIDIA";
+            if (snap.VramTotalGb > 0)
+            {
+                DGpuMetaText.Text = snap.TempC > 0 ? $"{snap.Watts}W · {snap.TempC}°C" : $"{snap.Watts}W";
+                DGpuMetaText.Foreground = snap.TempC >= 85 ? Rose : (snap.TempC >= 75 ? Amber : TextMuted);
+            }
+            else
+            {
+                DGpuMetaText.Text = "no NVIDIA";
+                DGpuMetaText.Foreground = Dim;
+            }
 
             if (snap.VramTotalGb > 0)
             {
@@ -403,9 +454,74 @@ public partial class GpuOverlayWindow : Window
 
     private void OnResetPositionClick(object? sender, RoutedEventArgs e) => PlaceDefaultTopRight();
 
+    private void OnToggleLockClick(object? sender, RoutedEventArgs e)
+    {
+        _locked = !_locked;
+        _state.Locked = _locked;
+        _state.Save();
+        UpdateMenuLabels();
+    }
+
+    private void OnToggleCompactClick(object? sender, RoutedEventArgs e)
+    {
+        _compact = !_compact;
+        _state.Compact = _compact;
+        _state.Save();
+        ApplyCompactMode();
+        UpdateMenuLabels();
+    }
+
+    private void OnToggleAutoHideClick(object? sender, RoutedEventArgs e)
+    {
+        _autoHideFullscreen = !_autoHideFullscreen;
+        _state.AutoHideFullscreen = _autoHideFullscreen;
+        _state.Save();
+        if (!_autoHideFullscreen && _hiddenByFullscreen)
+        {
+            _hiddenByFullscreen = false;
+            Show();
+        }
+        UpdateMenuLabels();
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WinRect { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo { public int Size; public WinRect Monitor; public WinRect Work; public uint Flags; }
+
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out WinRect lpRect);
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hWnd, uint dwFlags);
+    [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MonitorInfo lpmi);
+    [DllImport("user32.dll")] private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
+
+    private bool IsForegroundFullscreen()
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        var fg = GetForegroundWindow();
+        if (fg == IntPtr.Zero) return false;
+        var own = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+        if (fg == own) return false;
+
+        var cls = new System.Text.StringBuilder(64);
+        _ = GetClassName(fg, cls, cls.Capacity);
+        var clsName = cls.ToString();
+        if (clsName is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd") return false;
+
+        if (!GetWindowRect(fg, out var r)) return false;
+        var mon = MonitorFromWindow(fg, 2); // MONITOR_DEFAULTTONEAREST
+        if (mon == IntPtr.Zero) return false;
+        var mi = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfo(mon, ref mi)) return false;
+
+        return r.Left <= mi.Monitor.Left && r.Top <= mi.Monitor.Top &&
+               r.Right >= mi.Monitor.Right && r.Bottom >= mi.Monitor.Bottom;
+    }
+
     private void OnCardPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && e.Source is not Button)
+        if (!_locked && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && e.Source is not Button)
         {
             _dragging = true;
             _dragStartScreen = this.PointToScreen(e.GetPosition(this));

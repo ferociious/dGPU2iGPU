@@ -2,6 +2,18 @@
 
 All notable changes to **dGPU2iGPU** are documented in this file.
 
+## [0.2.2] - 2026-12-25
+
+### Added
+- **dGPU temperature readout** — Displays live temperature next to power draw (e.g. `42W · 54°C`) from the same `nvidia-smi` query, highlighted amber (`≥75°C`) and rose (`≥85°C`).
+- **Linux telemetry & pause parity** — Added sysfs AMD iGPU polling (`/sys/class/drm/card*/device/gpu_busy_percent`, `mem_info_vram_used`, `mem_info_vram_total`) and `SIGSTOP`/`SIGCONT` process pause/resume on Linux.
+- **Lock Position mode** — Right-click toggle to prevent accidental dragging, persisted in overlay state.
+- **Compact Mode** — Right-click toggle to collapse the 4-bar meter grid to a slim header strip, persisted in overlay state.
+- **Auto-Hide in Fullscreen** — Right-click toggle to automatically hide the overlay when a fullscreen app or game is active on Windows, persisted in overlay state.
+
+### Fixed
+- Resolved the `AVLN3001` build warning in `GpuOverlayWindow` by adding a public designer/XAML loader constructor (clean 0-warning build).
+
 ## [0.2.1] - 2026-12-25
 
 ### Changed

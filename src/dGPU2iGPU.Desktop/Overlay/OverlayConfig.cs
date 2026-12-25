@@ -106,6 +106,9 @@ public sealed class OverlayState
     [JsonPropertyName("x")] public int? X { get; set; }
     [JsonPropertyName("y")] public int? Y { get; set; }
     [JsonPropertyName("opacity")] public double? Opacity { get; set; }
+    [JsonPropertyName("locked")] public bool Locked { get; set; }
+    [JsonPropertyName("compact")] public bool Compact { get; set; }
+    [JsonPropertyName("auto_hide_fullscreen")] public bool AutoHideFullscreen { get; set; }
     [JsonPropertyName("queue_order")] public List<string> QueueOrder { get; set; } = [];
 
     public static OverlayState Load()
@@ -148,4 +151,5 @@ public sealed record GpuTelemetrySnapshot(
     IReadOnlyList<QueueItem> QueueItems,
     bool IsPaused,
     double IGpuVramUsedGb = 0,
-    double IGpuVramTotalGb = 0);
+    double IGpuVramTotalGb = 0,
+    int TempC = 0);

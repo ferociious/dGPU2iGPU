@@ -64,6 +64,9 @@
     <Border.ContextMenu>
       <ContextMenu>
         <MenuItem Header="Hide Overlay" Click="OnHideClick" />
+        <MenuItem x:Name="MenuLockPosition" Header="Lock Position" Click="OnToggleLockClick" />
+        <MenuItem x:Name="MenuCompactMode" Header="Compact Mode" Click="OnToggleCompactClick" />
+        <MenuItem x:Name="MenuAutoHideFullscreen" Header="Auto-Hide in Fullscreen" Click="OnToggleAutoHideClick" />
         <Separator />
         <MenuItem Header="Glass Clear (65%)" Click="OnOpacityClearClick" />
         <MenuItem Header="Glass Frosted (85%)" Click="OnOpacityFrostedClick" />
@@ -126,10 +129,10 @@
       </Grid>
 
       <!-- Subtle Win11 divider -->
-      <Border Height="1" Background="#1FFFFFFF" Margin="0,1" />
+      <Border x:Name="MeterDivider" Height="1" Background="#1FFFFFFF" Margin="0,1" />
 
       <!-- Meter Grid (4 bars: dGPU util + VRAM, iGPU util + RAM) -->
-      <Grid ColumnDefinitions="36,38,144,Auto" RowDefinitions="Auto,5,Auto,10,Auto,5,Auto">
+      <Grid x:Name="MeterGrid" ColumnDefinitions="36,38,144,Auto" RowDefinitions="Auto,5,Auto,10,Auto,5,Auto">
         <!-- dGPU Util Row -->
         <TextBlock Grid.Row="0" Grid.Column="0" Text="dGPU" FontSize="11" FontWeight="SemiBold" Foreground="#64748B" VerticalAlignment="Center" />
         <TextBlock Grid.Row="0" Grid.Column="1" x:Name="DGpuPctText" Text="0%" FontSize="11.5" FontWeight="SemiBold" Foreground="#F1F5F9"
