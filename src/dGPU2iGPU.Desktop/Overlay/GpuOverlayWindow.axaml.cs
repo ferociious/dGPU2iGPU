@@ -730,17 +730,21 @@ public partial class GpuOverlayWindow : Window
 
     private void ApplyResponsiveLayout(double width, double height)
     {
-        var shortStrip = SizeToContent == SizeToContent.Manual && height < 115;
+        var scale = width < 340 ? Math.Clamp(width / 340.0, 0.55, 1.0) : 1.0;
+        ScaleHost.LayoutTransform = new ScaleTransform(scale, scale);
+
+        var effectiveHeight = height / scale;
+        var shortStrip = SizeToContent == SizeToContent.Manual && effectiveHeight < 105;
         var hideMeters = _compact || shortStrip;
         MeterDivider.IsVisible = !hideMeters;
         MeterGrid.IsVisible = !hideMeters;
 
-        var narrow = width < 300;
+        var narrow = width < 210;
         DGpuMetaText.IsVisible = !narrow;
         DGpuVramMetaText.IsVisible = !narrow;
         IGpuMetaText.IsVisible = !narrow;
         IGpuVramMetaText.IsVisible = !narrow;
-        RootCard.Padding = narrow ? new Thickness(11, 9) : new Thickness(16, 13);
+        RootCard.Padding = narrow ? new Thickness(10, 8) : new Thickness(16, 13);
     }
 
     private void OnResizeGripPressed(object? sender, PointerPressedEventArgs e)
