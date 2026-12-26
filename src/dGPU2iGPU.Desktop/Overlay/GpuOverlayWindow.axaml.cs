@@ -131,10 +131,23 @@ public partial class GpuOverlayWindow : Window
     }
 
     private const int DwmwaWindowCornerPreference = 33;
+    private const int DwmwcpDoNotRound = 1;
     private const int DwmwcpRound = 2;
+    private const int DwmwaBorderColor = 34;
+    private const int DwmwaColorNone = unchecked((int)0xFFFFFFFE);
+    private const int DwmwaColorDefault = unchecked((int)0xFFFFFFFF);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+    private static void ApplyWindowsDwmFrame(IntPtr hwnd, bool isTransparent)
+    {
+        var cornerPref = isTransparent ? DwmwcpDoNotRound : DwmwcpRound;
+        _ = DwmSetWindowAttribute(hwnd, DwmwaWindowCornerPreference, ref cornerPref, sizeof(int));
+
+        var borderColor = isTransparent ? DwmwaColorNone : DwmwaColorDefault;
+        _ = DwmSetWindowAttribute(hwnd, DwmwaBorderColor, ref borderColor, sizeof(int));
+    }
 
     private void ApplyPlatformWindowHints()
     {
@@ -143,8 +156,7 @@ public partial class GpuOverlayWindow : Window
 
         if (OperatingSystem.IsWindows())
         {
-            var pref = DwmwcpRound;
-            _ = DwmSetWindowAttribute(handle.Handle, DwmwaWindowCornerPreference, ref pref, sizeof(int));
+            ApplyWindowsDwmFrame(handle.Handle, _isTransparent);
             ApplyWindowsExStyle(handle.Handle, _clickThrough);
         }
         else if (OperatingSystem.IsLinux())
@@ -325,6 +337,7 @@ public partial class GpuOverlayWindow : Window
     }
 
     private bool _syncingOpacity;
+    private bool _isTransparent;
 
     private void ApplyOpacity(double alpha, bool save = true)
     {
@@ -336,6 +349,7 @@ public partial class GpuOverlayWindow : Window
         _syncingOpacity = false;
 
         var isTransparent = alpha <= 0.05;
+        _isTransparent = isTransparent;
         var needsShadow = alpha <= 0.30;
 
         if (isTransparent)
@@ -357,6 +371,13 @@ public partial class GpuOverlayWindow : Window
                 WindowTransparencyLevel.Blur,
                 WindowTransparencyLevel.Transparent,
             ];
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            var handle = TryGetPlatformHandle();
+            if (handle is not null && handle.Handle != IntPtr.Zero)
+                ApplyWindowsDwmFrame(handle.Handle, isTransparent);
         }
 
         if (needsShadow)
