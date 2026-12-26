@@ -64,6 +64,9 @@ public partial class GpuOverlayWindow : Window
     ];
     private List<QueueItem> _currentQueue = [];
     private readonly Queue<int> _dGpuHistory = new();
+    private readonly Queue<int> _dGpuVramHistory = new();
+    private readonly Queue<int> _iGpuHistory = new();
+    private readonly Queue<int> _iGpuVramHistory = new();
     private const int SparklineMaxSamples = 30;
     private GpuTelemetrySnapshot? _lastSnapshot;
     private int _dragQueueIdx = -1;
@@ -440,7 +443,7 @@ public partial class GpuOverlayWindow : Window
             var barMax = GetBarMaxWidth();
             DGpuBarFill.Width = barMax * Math.Clamp(snap.DGpuUtil, 0, 100) / 100.0;
             DGpuBarFill.Background = dCol;
-            UpdateSparkline(snap.DGpuUtil);
+            UpdateSparkline(DGpuSparkline, _dGpuHistory, snap.DGpuUtil, 13.0);
             ToolTip.SetTip(DGpuVramTrack, snap.TopVramTooltip);
             ToolTip.SetTip(DGpuVramMetaText, snap.TopVramTooltip);
             if (snap.VramTotalGb > 0)
@@ -462,6 +465,7 @@ public partial class GpuOverlayWindow : Window
                 DGpuVramBarFill.Width = barMax * dvPct / 100.0;
                 DGpuVramBarFill.Background = dvCol;
                 DGpuVramMetaText.Text = $"{snap.VramUsedGb:0.0}/{snap.VramTotalGb:0}G";
+                UpdateSparkline(DGpuVramSparkline, _dGpuVramHistory, dvPct, 11.0);
             }
             else
             {
@@ -477,6 +481,7 @@ public partial class GpuOverlayWindow : Window
                 IGpuPctText.Text = $"{iu}%";
                 IGpuBarFill.Width = barMax * Math.Clamp(iu, 0, 100) / 100.0;
                 IGpuBarFill.Background = iCol;
+                UpdateSparkline(IGpuSparkline, _iGpuHistory, iu, 13.0);
             }
             else
             {
@@ -494,6 +499,7 @@ public partial class GpuOverlayWindow : Window
                 IGpuVramBarFill.Width = barMax * ivPct / 100.0;
                 IGpuVramBarFill.Background = ivCol;
                 IGpuVramMetaText.Text = $"{snap.IGpuVramUsedGb:0.0}/{snap.IGpuVramTotalGb:0.0}G";
+                UpdateSparkline(IGpuVramSparkline, _iGpuVramHistory, ivPct, 11.0);
             }
             else
             {
@@ -785,7 +791,10 @@ public partial class GpuOverlayWindow : Window
                 var ivPct = (int)Math.Round(Math.Clamp(_lastSnapshot.IGpuVramUsedGb / _lastSnapshot.IGpuVramTotalGb, 0, 1) * 100);
                 IGpuVramBarFill.Width = barMax * ivPct / 100.0;
             }
-            UpdateSparkline(_lastSnapshot.DGpuUtil, append: false);
+            UpdateSparkline(DGpuSparkline, _dGpuHistory, _lastSnapshot.DGpuUtil, 13.0, append: false);
+            UpdateSparkline(DGpuVramSparkline, _dGpuVramHistory, 0, 11.0, append: false);
+            UpdateSparkline(IGpuSparkline, _iGpuHistory, 0, 13.0, append: false);
+            UpdateSparkline(IGpuVramSparkline, _iGpuVramHistory, 0, 11.0, append: false);
         }
     }
 
@@ -956,31 +965,31 @@ public partial class GpuOverlayWindow : Window
         catch { }
     }
 
-    private void UpdateSparkline(int utilPct, bool append = true)
+    private void UpdateSparkline(Polyline line, Queue<int> history, int utilPct, double height, bool append = true)
     {
         if (append)
         {
-            _dGpuHistory.Enqueue(Math.Clamp(utilPct, 0, 100));
-            while (_dGpuHistory.Count > SparklineMaxSamples) _dGpuHistory.Dequeue();
+            history.Enqueue(Math.Clamp(utilPct, 0, 100));
+            while (history.Count > SparklineMaxSamples) history.Dequeue();
         }
 
         var pts = new Points();
-        var count = _dGpuHistory.Count;
+        var count = history.Count;
         if (count >= 2)
         {
             var barMax = GetBarMaxWidth();
             var step = barMax / (SparklineMaxSamples - 1);
             var startX = barMax - (count - 1) * step;
             var i = 0;
-            foreach (var v in _dGpuHistory)
+            foreach (var v in history)
             {
                 var x = startX + i * step;
-                var y = 12.0 - (v / 100.0) * 11.0;
+                var y = (height - 1.0) - (v / 100.0) * (height - 2.0);
                 pts.Add(new Point(x, y));
                 i++;
             }
         }
-        DGpuSparkline.Points = pts;
+        line.Points = pts;
     }
 
     private void OnGpuBadgeDoubleTapped(object? sender, TappedEventArgs e)

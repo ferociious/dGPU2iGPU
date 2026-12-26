@@ -212,12 +212,16 @@
         <TextBlock x:Name="LblVram" Grid.Row="2" Grid.Column="0" Text="VRAM" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" />
         <TextBlock Grid.Row="2" Grid.Column="1" x:Name="DGpuVramPctText" Text="--%" FontSize="10.5" FontWeight="Medium" Foreground="#94A3B8"
                    HorizontalAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
-        <Border x:Name="DGpuVramTrack" Grid.Row="2" Grid.Column="2" Height="5" CornerRadius="2.5" Background="Transparent" VerticalAlignment="Center" Margin="0,0,12,0" ClipToBounds="True"
-                ToolTip.Tip="No active GPU processes">
-          <Border x:Name="DGpuVramBarFill" HorizontalAlignment="Left" Width="0" Height="5" CornerRadius="2.5" Background="#38BDF8">
-            <Border.Transitions><Transitions><DoubleTransition Property="Width" Duration="0:0:0.35" Easing="CubicEaseOut" /></Transitions></Border.Transitions>
+        <Grid Grid.Row="2" Grid.Column="2" VerticalAlignment="Center" Margin="0,0,10,0">
+          <Border x:Name="DGpuVramTrack" Height="5" CornerRadius="2.5" Background="Transparent" ClipToBounds="True"
+                  ToolTip.Tip="No active GPU processes">
+            <Border x:Name="DGpuVramBarFill" HorizontalAlignment="Left" Width="0" Height="5" CornerRadius="2.5" Background="#38BDF8">
+              <Border.Transitions><Transitions><DoubleTransition Property="Width" Duration="0:0:0.35" Easing="CubicEaseOut" /></Transitions></Border.Transitions>
+            </Border>
           </Border>
-        </Border>
+          <Polyline x:Name="DGpuVramSparkline" Height="11" Stroke="#99F1F5F9" StrokeThickness="1.0"
+                    IsHitTestVisible="False" VerticalAlignment="Center" />
+        </Grid>
         <TextBlock Grid.Row="2" Grid.Column="3" x:Name="DGpuVramMetaText" Text="--/--G" FontSize="10.5" Foreground="#64748B"
                    VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
 
@@ -225,11 +229,15 @@
         <TextBlock x:Name="LblIGpu" Grid.Row="4" Grid.Column="0" Text="iGPU" FontSize="11" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" />
         <TextBlock Grid.Row="4" Grid.Column="1" x:Name="IGpuPctText" Text="--%" FontSize="11.5" FontWeight="SemiBold" Foreground="#F1F5F9"
                    HorizontalAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
-        <Border Grid.Row="4" Grid.Column="2" Height="7" CornerRadius="3.5" Background="Transparent" VerticalAlignment="Center" Margin="0,0,12,0" ClipToBounds="True">
-          <Border x:Name="IGpuBarFill" HorizontalAlignment="Left" Width="0" Height="7" CornerRadius="3.5" Background="#38BDF8">
-            <Border.Transitions><Transitions><DoubleTransition Property="Width" Duration="0:0:0.35" Easing="CubicEaseOut" /></Transitions></Border.Transitions>
+        <Grid Grid.Row="4" Grid.Column="2" VerticalAlignment="Center" Margin="0,0,10,0">
+          <Border Height="7" CornerRadius="3.5" Background="Transparent" ClipToBounds="True">
+            <Border x:Name="IGpuBarFill" HorizontalAlignment="Left" Width="0" Height="7" CornerRadius="3.5" Background="#38BDF8">
+              <Border.Transitions><Transitions><DoubleTransition Property="Width" Duration="0:0:0.35" Easing="CubicEaseOut" /></Transitions></Border.Transitions>
+            </Border>
           </Border>
-        </Border>
+          <Polyline x:Name="IGpuSparkline" Height="13" Stroke="#B3F1F5F9" StrokeThickness="1.1"
+                    IsHitTestVisible="False" VerticalAlignment="Center" />
+        </Grid>
         <TextBlock Grid.Row="4" Grid.Column="3" x:Name="IGpuMetaText" Text="Radeon" FontSize="11" Foreground="#64748B"
                    VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
 
@@ -237,11 +245,15 @@
         <TextBlock x:Name="LblRam" Grid.Row="6" Grid.Column="0" Text="RAM" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" />
         <TextBlock Grid.Row="6" Grid.Column="1" x:Name="IGpuVramPctText" Text="--%" FontSize="10.5" FontWeight="Medium" Foreground="#94A3B8"
                    HorizontalAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
-        <Border Grid.Row="6" Grid.Column="2" Height="5" CornerRadius="2.5" Background="Transparent" VerticalAlignment="Center" Margin="0,0,12,0" ClipToBounds="True">
-          <Border x:Name="IGpuVramBarFill" HorizontalAlignment="Left" Width="0" Height="5" CornerRadius="2.5" Background="#38BDF8">
-            <Border.Transitions><Transitions><DoubleTransition Property="Width" Duration="0:0:0.35" Easing="CubicEaseOut" /></Transitions></Border.Transitions>
+        <Grid Grid.Row="6" Grid.Column="2" VerticalAlignment="Center" Margin="0,0,10,0">
+          <Border Height="5" CornerRadius="2.5" Background="Transparent" ClipToBounds="True">
+            <Border x:Name="IGpuVramBarFill" HorizontalAlignment="Left" Width="0" Height="5" CornerRadius="2.5" Background="#38BDF8">
+              <Border.Transitions><Transitions><DoubleTransition Property="Width" Duration="0:0:0.35" Easing="CubicEaseOut" /></Transitions></Border.Transitions>
+            </Border>
           </Border>
-        </Border>
+          <Polyline x:Name="IGpuVramSparkline" Height="11" Stroke="#99F1F5F9" StrokeThickness="1.0"
+                    IsHitTestVisible="False" VerticalAlignment="Center" />
+        </Grid>
         <TextBlock Grid.Row="6" Grid.Column="3" x:Name="IGpuVramMetaText" Text="--/--G" FontSize="10.5" Foreground="#64748B"
                    VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
       </Grid>
