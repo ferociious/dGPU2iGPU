@@ -47,6 +47,7 @@ public static partial class GameLibraryScanner
             var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             steamRoots.Add(Path.Combine(home, ".local", "share", "Steam"));
             steamRoots.Add(Path.Combine(home, ".steam", "steam"));
+            steamRoots.Add(Path.Combine(home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"));
         }
 
         var libraryPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

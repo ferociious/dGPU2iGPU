@@ -79,6 +79,9 @@
             <ToggleSwitch x:Name="TglStartup"
                           OnContent="Start with Windows"
                           OffContent="Start with Windows" />
+            <Button x:Name="BtnKdeShortcut" Classes="glass-btn" Content="Register KDE Global Shortcut"
+                    Click="OnRegisterKdeShortcutClick" IsVisible="False" HorizontalAlignment="Left" Padding="10,4" />
+            <TextBlock x:Name="LblKdeShortcutStatus" FontSize="11.5" Foreground="#94A3B8" IsVisible="False" TextWrapping="Wrap" />
           </StackPanel>
         </Border>
 
@@ -112,6 +115,10 @@
             <ToggleSwitch x:Name="TglGpuOverlay"
                           OnContent="Start GPU status overlay pill with dGPU2iGPU"
                           OffContent="Start GPU status overlay pill with dGPU2iGPU" />
+            <ToggleSwitch x:Name="TglOverlayClickThrough"
+                          OnContent="Click-Through mode (mouse passes through overlay)"
+                          OffContent="Click-Through mode (mouse passes through overlay)"
+                          IsCheckedChanged="OnClickThroughToggled" />
             <TextBlock x:Name="LblOverlayStatus" FontSize="11.5" Foreground="#94A3B8" TextWrapping="Wrap" />
           </StackPanel>
         </Border>

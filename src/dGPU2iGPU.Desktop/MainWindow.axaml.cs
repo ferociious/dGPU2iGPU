@@ -26,6 +26,9 @@ public partial class MainWindow : Window
     private readonly ISwitchLog? _log;
     private readonly Action? _onToggleOverlay;
     private readonly Func<bool>? _isOverlayVisible;
+    private readonly Action<bool>? _onSetClickThrough;
+    private readonly Func<bool>? _isClickThrough;
+    private bool _syncingClickThrough;
     private readonly LgTvConfig _workingLgTv;
     private readonly SamsungTizenConfig _workingSamsungTv;
     private readonly SonyBraviaConfig _workingSonyTv;
@@ -41,7 +44,9 @@ public partial class MainWindow : Window
         Func<Task>? onTestSwitch = null,
         ISwitchLog? log = null,
         Action? onToggleOverlay = null,
-        Func<bool>? isOverlayVisible = null)
+        Func<bool>? isOverlayVisible = null,
+        Action<bool>? onSetClickThrough = null,
+        Func<bool>? isClickThrough = null)
     {
         InitializeComponent();
 
@@ -52,6 +57,9 @@ public partial class MainWindow : Window
         _log = log;
         _onToggleOverlay = onToggleOverlay;
         _isOverlayVisible = isOverlayVisible;
+        _onSetClickThrough = onSetClickThrough;
+        _isClickThrough = isClickThrough;
+        BtnKdeShortcut.IsVisible = OperatingSystem.IsLinux();
         _workingLgTv = _config.LgTv is not null
             ? new LgTvConfig
             {
@@ -155,12 +163,67 @@ public partial class MainWindow : Window
     public void RefreshOverlayState()
     {
         TglGpuOverlay.IsChecked = _config.EnableGpuOverlay;
+        _syncingClickThrough = true;
+        TglOverlayClickThrough.IsChecked = _isClickThrough?.Invoke() == true;
+        _syncingClickThrough = false;
         var visible = _isOverlayVisible?.Invoke() == true;
         BtnOverlayToggle.Content = visible ? "Hide" : "Show";
         LblOverlayStatus.Text = visible
             ? $"Native overlay visible · config: {OverlayLauncher.GetSourcesConfigPath()}"
             : $"Hidden · config: {OverlayLauncher.GetSourcesConfigPath()}";
         LblOverlayStatus.Foreground = visible ? Brush.Parse("#34D399") : Brush.Parse("#94A3B8");
+    }
+
+    private void OnClickThroughToggled(object? sender, RoutedEventArgs e)
+    {
+        if (_syncingClickThrough) return;
+        _onSetClickThrough?.Invoke(TglOverlayClickThrough.IsChecked == true);
+    }
+
+    private async void OnRegisterKdeShortcutClick(object? sender, RoutedEventArgs e)
+    {
+        BtnKdeShortcut.IsEnabled = false;
+        LblKdeShortcutStatus.IsVisible = true;
+        try
+        {
+            var exe = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(exe))
+            {
+                LblKdeShortcutStatus.Text = "Could not determine executable path.";
+                return;
+            }
+
+            var hotkey = string.IsNullOrWhiteSpace(TxtHotkey.Text) ? "Ctrl+Shift+G" : TxtHotkey.Text.Trim();
+            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            var appsDir = Path.Combine(home, ".local", "share", "applications");
+            Directory.CreateDirectory(appsDir);
+            var desktopFile = Path.Combine(appsDir, "dgpu2igpu-toggle.desktop");
+            var dotnetRoot = Environment.GetEnvironmentVariable("DOTNET_ROOT");
+            var execLine = string.IsNullOrWhiteSpace(dotnetRoot)
+                ? $"\"{exe}\" --toggle"
+                : $"env DOTNET_ROOT=\"{dotnetRoot}\" \"{exe}\" --toggle";
+
+            await File.WriteAllTextAsync(desktopFile,
+                $"[Desktop Entry]\nType=Application\nName=dGPU2iGPU Toggle Display\nExec={execLine}\nNoDisplay=true\n");
+
+            using var proc = Process.Start(new ProcessStartInfo("kwriteconfig6",
+                $"--file kglobalshortcutsrc --group services --group dgpu2igpu-toggle.desktop --key _launch \"{hotkey}\"")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            });
+            if (proc is not null) await proc.WaitForExitAsync();
+
+            LblKdeShortcutStatus.Text = $"Registered KDE shortcut ({hotkey}) → {desktopFile}. Log out/in or reload KGlobalAccel if it doesn't activate immediately.";
+        }
+        catch (Exception ex)
+        {
+            LblKdeShortcutStatus.Text = $"Failed to register KDE shortcut: {ex.Message}";
+        }
+        finally
+        {
+            BtnKdeShortcut.IsEnabled = true;
+        }
     }
 
     private void OnEditOverlayConfigClick(object? sender, RoutedEventArgs e)

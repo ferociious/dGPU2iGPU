@@ -59,6 +59,7 @@ public partial class App : Application
             InitializeTray(desktop);
             RegisterGlobalHotkey();
             StartIpcServer();
+            _ = SilentStartupUpdateCheckAsync();
 
             _pollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
             _pollTimer.Tick += async (_, _) => await OnPollTickAsync();
@@ -243,7 +244,14 @@ public partial class App : Application
             () => ToggleAsync(),
             _log,
             onToggleOverlay: ToggleOverlayWindow,
-            isOverlayVisible: () => _overlayWindow?.IsVisible == true);
+            isOverlayVisible: () => _overlayWindow?.IsVisible == true,
+            onSetClickThrough: enable =>
+            {
+                if (_overlayWindow is null) return;
+                _overlayWindow.SetClickThrough(enable);
+                RefreshOverlayMenuItem();
+            },
+            isClickThrough: () => _overlayWindow?.IsClickThrough == true);
         _settingsWindow.Closing += (_, e) =>
         {
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime)
@@ -380,6 +388,28 @@ public partial class App : Application
                 }
             }
         }, ct);
+    }
+
+    private async Task SilentStartupUpdateCheckAsync()
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+            var info = await UpdateChecker.CheckForUpdateAsync().ConfigureAwait(false);
+            if (info.IsUpdateAvailable)
+            {
+                _pendingUpdate = info;
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (_updateMenuItem is not null)
+                    {
+                        _updateMenuItem.Header = $"Install Update v{info.LatestVersion}";
+                    }
+                    _overlayWindow?.ShowWarning($"dGPU2iGPU v{info.LatestVersion} available — update from tray menu", 6000);
+                });
+            }
+        }
+        catch { }
     }
 
     private async Task CheckOrInstallUpdateFromTrayAsync(IClassicDesktopStyleApplicationLifetime desktop)

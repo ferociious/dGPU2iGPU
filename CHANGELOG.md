@@ -2,6 +2,14 @@
 
 All notable changes to **dGPU2iGPU** are documented in this file.
 
+## [0.2.5] - 2026-12-26
+
+### Added
+- **In-app Check for Updates & Self-Updater** — Tray menu and Settings footer check GitHub Releases and can download, replace, and restart in place while preserving all config and overlay settings, plus a silent startup update check.
+- **One-click KDE Global Shortcut** — Button in Linux Settings to register `Ctrl+Shift+G` → `dGPU2iGPU.Desktop --toggle` in KDE Shortcuts.
+- **Overlay Click-Through toggle in Settings** — Toggle Click-Through mode directly from the GPU Status Overlay card in Settings.
+- **Flatpak Steam scanning** — Added `~/.var/app/com.valvesoftware.Steam/.local/share/Steam` to Linux Steam game discovery.
+
 ## [0.2.4] - 2026-12-26
 
 ### Fixed
