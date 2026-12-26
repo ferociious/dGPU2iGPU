@@ -2,6 +2,17 @@
 
 All notable changes to **dGPU2iGPU** are documented in this file.
 
+## [0.2.7] - 2026-12-26
+
+### Added
+- **5-row overlay layout (`dGPU`, `VRAM`, `iGPU`, `iMEM`, `RAM`)** — Added live **System RAM** row (`/proc/meminfo` on Linux, `GlobalMemoryStatusEx` on Windows) alongside `iMEM` (iGPU memory), with 60-second sparklines on all 5 rows.
+- **Top RAM processes tooltip** — Hovering the `RAM` bar or readout shows the top 5 system RAM consumers.
+
+### Fixed
+- **Show Desktop / `Ctrl+D` persistence** — Added `_NET_WM_STATE_STICKY` + `_NET_WM_STATE_ABOVE` on Linux and auto-restore on minimize so the overlay stays visible when showing desktop.
+- **Clean VRAM tooltip** — Strips Linux `nvidia-smi` full paths/CLI flags to clean app names, groups duplicate processes, and formats `M`/`G`.
+- **Cleaner minimal styling** — Removed the header divider at all opacity levels and removed redundant gray background tracks behind the 5 bars.
+
 ## [0.2.6] - 2026-12-26
 
 ### Added
