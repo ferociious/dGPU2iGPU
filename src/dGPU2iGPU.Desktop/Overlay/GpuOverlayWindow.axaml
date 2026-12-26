@@ -68,7 +68,9 @@
         <MenuItem x:Name="MenuCompactMode" Header="Compact Mode" Click="OnToggleCompactClick" />
         <MenuItem x:Name="MenuAutoHideFullscreen" Header="Auto-Hide in Fullscreen" Click="OnToggleAutoHideClick" />
         <MenuItem x:Name="MenuClickThrough" Header="Click-Through Mode" Click="OnToggleClickThroughClick" />
+        <MenuItem x:Name="MenuPixelShift" Header="✓ OLED Pixel Shift" Click="OnTogglePixelShiftClick" />
         <Separator />
+        <MenuItem Header="Transparent (0%)" Click="OnOpacityTransparentClick" />
         <MenuItem Header="Glass Clear (65%)" Click="OnOpacityClearClick" />
         <MenuItem Header="Glass Frosted (85%)" Click="OnOpacityFrostedClick" />
         <MenuItem Header="Glass Solid (95%)" Click="OnOpacitySolidClick" />

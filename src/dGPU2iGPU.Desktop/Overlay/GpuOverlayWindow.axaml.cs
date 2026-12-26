@@ -35,10 +35,21 @@ public partial class GpuOverlayWindow : Window
     private bool _compact;
     private bool _autoHideFullscreen;
     private bool _clickThrough;
+    private bool _pixelShift;
     private bool _hiddenByFullscreen;
     private bool _dragging;
     private PixelPoint _dragStartScreen;
     private PixelPoint _dragStartWin;
+    private PixelPoint _anchorPos;
+    private DispatcherTimer? _pixelShiftTimer;
+    private int _pixelShiftStep;
+    private static readonly (int Dx, int Dy)[] PixelShiftOrbit =
+    [
+        (0, 0), (2, 0), (4, 0), (4, 2),
+        (4, 4), (2, 4), (0, 4), (-2, 4),
+        (-4, 4), (-4, 2), (-4, 0), (-4, -2),
+        (-4, -4), (-2, -4), (0, -4), (2, -4),
+    ];
     private List<QueueItem> _currentQueue = [];
     private GpuTelemetrySnapshot? _lastSnapshot;
     private int _dragQueueIdx = -1;
@@ -58,12 +69,17 @@ public partial class GpuOverlayWindow : Window
         _compact = _state.Compact;
         _autoHideFullscreen = _state.AutoHideFullscreen;
         _clickThrough = _state.ClickThrough;
+        _pixelShift = _state.PixelShift;
         ApplyCompactMode();
         UpdateMenuLabels();
 
         ApplyOpacity(_state.Opacity ?? 0.85);
         _service.SnapshotUpdated += OnSnapshot;
         Opened += OnWindowOpened;
+
+        _pixelShiftTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(3) };
+        _pixelShiftTimer.Tick += (_, _) => StepPixelShift();
+        if (_pixelShift) _pixelShiftTimer.Start();
     }
 
     private void ApplyCompactMode()
@@ -78,6 +94,7 @@ public partial class GpuOverlayWindow : Window
         MenuCompactMode.Header = _compact ? "Full Mode (4 bars)" : "Compact Mode";
         MenuAutoHideFullscreen.Header = _autoHideFullscreen ? "✓ Auto-Hide in Fullscreen" : "Auto-Hide in Fullscreen";
         MenuClickThrough.Header = _clickThrough ? "✓ Click-Through Mode" : "Click-Through Mode";
+        MenuPixelShift.Header = _pixelShift ? "✓ OLED Pixel Shift" : "OLED Pixel Shift";
     }
 
     private const int DwmwaWindowCornerPreference = 33;
@@ -210,12 +227,21 @@ public partial class GpuOverlayWindow : Window
         ApplyPlatformWindowHints();
         if (_state.X.HasValue && _state.Y.HasValue)
         {
-            Position = new PixelPoint(_state.X.Value, _state.Y.Value);
+            _anchorPos = new PixelPoint(_state.X.Value, _state.Y.Value);
+            Position = _anchorPos;
         }
         else
         {
             PlaceDefaultTopRight();
         }
+    }
+
+    private void StepPixelShift()
+    {
+        if (!_pixelShift || _dragging || !IsVisible) return;
+        _pixelShiftStep = (_pixelShiftStep + 1) % PixelShiftOrbit.Length;
+        var (dx, dy) = PixelShiftOrbit[_pixelShiftStep];
+        Position = new PixelPoint(_anchorPos.X + dx, _anchorPos.Y + dy);
     }
 
     private void PlaceDefaultTopRight()
@@ -224,22 +250,46 @@ public partial class GpuOverlayWindow : Window
         if (screen is null) return;
         var area = screen.WorkingArea;
         var w = Math.Max(360, (int)Math.Ceiling(Bounds.Width * screen.Scaling));
-        Position = new PixelPoint(Math.Max(area.X + 16, area.Right - w - 28), area.Y + 24);
+        _anchorPos = new PixelPoint(Math.Max(area.X + 16, area.Right - w - 28), area.Y + 24);
+        _pixelShiftStep = 0;
+        Position = _anchorPos;
         SaveCurrentPos();
     }
 
     private void SaveCurrentPos()
     {
-        _state.X = Position.X;
-        _state.Y = Position.Y;
+        _anchorPos = Position;
+        _pixelShiftStep = 0;
+        _state.X = _anchorPos.X;
+        _state.Y = _anchorPos.Y;
         _state.Save();
     }
 
     private void ApplyOpacity(double alpha)
     {
-        alpha = Math.Clamp(alpha, 0.5, 0.98);
-        var aByte = (byte)Math.Round(alpha * 255);
-        RootCard.Background = new SolidColorBrush(Color.FromArgb(aByte, 0x11, 0x13, 0x1A));
+        alpha = Math.Clamp(alpha, 0.0, 0.98);
+        if (alpha <= 0.05)
+        {
+            RootCard.Background = Brushes.Transparent;
+            RootCard.BorderBrush = Brushes.Transparent;
+            MeterDivider.Opacity = 0.0;
+            TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
+        }
+        else
+        {
+            var aByte = (byte)Math.Round(alpha * 255);
+            RootCard.Background = new SolidColorBrush(Color.FromArgb(aByte, 0x11, 0x13, 0x1A));
+            RootCard.BorderBrush = Brush.Parse("#33FFFFFF");
+            MeterDivider.Opacity = 1.0;
+            TransparencyLevelHint =
+            [
+                WindowTransparencyLevel.AcrylicBlur,
+                WindowTransparencyLevel.Mica,
+                WindowTransparencyLevel.Blur,
+                WindowTransparencyLevel.Transparent,
+            ];
+        }
+
         _state.Opacity = alpha;
         _state.Save();
     }
@@ -544,6 +594,7 @@ public partial class GpuOverlayWindow : Window
         HiddenByUser?.Invoke();
     }
 
+    private void OnOpacityTransparentClick(object? sender, RoutedEventArgs e) => ApplyOpacity(0.0);
     private void OnOpacityClearClick(object? sender, RoutedEventArgs e) => ApplyOpacity(0.65);
     private void OnOpacityFrostedClick(object? sender, RoutedEventArgs e) => ApplyOpacity(0.85);
     private void OnOpacitySolidClick(object? sender, RoutedEventArgs e) => ApplyOpacity(0.95);
@@ -598,6 +649,24 @@ public partial class GpuOverlayWindow : Window
     }
 
     private void OnToggleClickThroughClick(object? sender, RoutedEventArgs e) => SetClickThrough(!_clickThrough);
+
+    private void OnTogglePixelShiftClick(object? sender, RoutedEventArgs e)
+    {
+        _pixelShift = !_pixelShift;
+        _state.PixelShift = _pixelShift;
+        _state.Save();
+        if (_pixelShift)
+        {
+            _pixelShiftTimer?.Start();
+        }
+        else
+        {
+            _pixelShiftTimer?.Stop();
+            _pixelShiftStep = 0;
+            Position = _anchorPos;
+        }
+        UpdateMenuLabels();
+    }
     private struct WinRect { public int Left, Top, Right, Bottom; }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -663,6 +732,7 @@ public partial class GpuOverlayWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _pixelShiftTimer?.Stop();
         _service.SnapshotUpdated -= OnSnapshot;
         base.OnClosed(e);
     }
