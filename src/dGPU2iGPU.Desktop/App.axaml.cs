@@ -274,6 +274,7 @@ public partial class App : Application
             };
         }
 
+        _overlayWindow.SetActiveGpuMode(_engine.CurrentMode);
         _overlayWindow.Show();
         RefreshOverlayMenuItem();
         _settingsWindow?.RefreshOverlayState();
@@ -352,11 +353,13 @@ public partial class App : Application
                 _telemetryService?.LastSnapshot is { } snap &&
                 snap.VramUsedGb >= _telemetryService.Config.VramBusyGb)
             {
+                var warnMsg = $"Warning: {snap.Label} using {snap.VramUsedGb:0.0}G VRAM";
                 _log.Warn($"Switching from dGPU while {snap.Label} is using {snap.VramUsedGb:0.0}G VRAM.");
                 if (_trayIcon is not null)
                 {
-                    _trayIcon.ToolTipText = $"Warning: {snap.Label} using {snap.VramUsedGb:0.0}G VRAM";
+                    _trayIcon.ToolTipText = warnMsg;
                 }
+                _overlayWindow?.ShowWarning(warnMsg);
             }
 
             await _engine.ToggleAsync();
@@ -439,6 +442,8 @@ public partial class App : Application
             _trayIcon.ToolTipText = $"{mode.ToDisplayName()} active ({_config.Hotkey})";
             _trayIcon.Icon = RenderTextTrayIcon(mode == GpuMode.IGpu ? "iG" : "dG");
         }
+
+        _overlayWindow?.SetActiveGpuMode(mode);
     }
 
     private static WindowIcon RenderTextTrayIcon(string text)

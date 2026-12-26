@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using dGPU2iGPU.Core;
 
 namespace dGPU2iGPU.Desktop.Overlay;
 
@@ -36,12 +37,17 @@ public partial class GpuOverlayWindow : Window
     private bool _autoHideFullscreen;
     private bool _clickThrough;
     private bool _pixelShift;
+    private bool _idleDim;
+    private double _scale = 1.0;
+    private bool _isHovered;
+    private bool _isIdle = true;
     private bool _hiddenByFullscreen;
     private bool _dragging;
     private PixelPoint _dragStartScreen;
     private PixelPoint _dragStartWin;
     private PixelPoint _anchorPos;
     private DispatcherTimer? _pixelShiftTimer;
+    private DispatcherTimer? _warningTimer;
     private int _pixelShiftStep;
     private static readonly (int Dx, int Dy)[] PixelShiftOrbit =
     [
@@ -70,7 +76,10 @@ public partial class GpuOverlayWindow : Window
         _autoHideFullscreen = _state.AutoHideFullscreen;
         _clickThrough = _state.ClickThrough;
         _pixelShift = _state.PixelShift;
+        _idleDim = _state.IdleDim;
+        _scale = _state.Scale is >= 0.7 and <= 1.5 ? _state.Scale : 1.0;
         ApplyCompactMode();
+        ApplyScale(_scale, save: false);
         UpdateMenuLabels();
 
         ApplyOpacity(_state.Opacity ?? 0.85);
@@ -95,6 +104,7 @@ public partial class GpuOverlayWindow : Window
         MenuAutoHideFullscreen.Header = _autoHideFullscreen ? "✓ Auto-Hide in Fullscreen" : "Auto-Hide in Fullscreen";
         MenuClickThrough.Header = _clickThrough ? "✓ Click-Through Mode" : "Click-Through Mode";
         MenuPixelShift.Header = _pixelShift ? "✓ OLED Pixel Shift" : "OLED Pixel Shift";
+        MenuIdleDim.Header = _idleDim ? "✓ Idle Auto-Dim" : "Idle Auto-Dim";
     }
 
     private const int DwmwaWindowCornerPreference = 33;
@@ -345,6 +355,11 @@ public partial class GpuOverlayWindow : Window
             }
 
             _lastSnapshot = snap;
+            _isIdle = snap.DGpuUtil < _service.Config.UtilBusyPct &&
+                      snap.VramUsedGb < _service.Config.VramBusyGb &&
+                      !snap.IsPaused;
+            UpdateIdleDim();
+
             var accent = snap.IsPaused ? Rose : ResolveBrush(snap.ColorKey);
             StatusDot.Fill = accent;
             StatusGlow.Stroke = accent;
@@ -629,6 +644,81 @@ public partial class GpuOverlayWindow : Window
     private void OnOpacityFrostedClick(object? sender, RoutedEventArgs e) => ApplyOpacity(0.85);
     private void OnOpacitySolidClick(object? sender, RoutedEventArgs e) => ApplyOpacity(0.95);
 
+    private void OnScaleSmallClick(object? sender, RoutedEventArgs e) => ApplyScale(0.85);
+    private void OnScaleDefaultClick(object? sender, RoutedEventArgs e) => ApplyScale(1.0);
+    private void OnScaleLargeClick(object? sender, RoutedEventArgs e) => ApplyScale(1.2);
+
+    private void ApplyScale(double scale, bool save = true)
+    {
+        _scale = Math.Clamp(scale, 0.7, 1.5);
+        ScaleHost.LayoutTransform = new ScaleTransform(_scale, _scale);
+        if (save)
+        {
+            _state.Scale = _scale;
+            _state.Save();
+        }
+    }
+
+    public void SetActiveGpuMode(GpuMode mode)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            var isIGpu = mode == GpuMode.IGpu;
+            GpuBadgeText.Text = isIGpu ? "iG" : "dG";
+            GpuBadgeText.Foreground = isIGpu ? Emerald : Sky;
+            GpuBadge.Background = Brush.Parse(isIGpu ? "#2634D399" : "#2638BDF8");
+        });
+    }
+
+    public void ShowWarning(string message, int durationMs = 4500)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            WarningText.Text = message;
+            WarningBanner.IsVisible = true;
+            UpdateIdleDim();
+
+            _warningTimer?.Stop();
+            _warningTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(durationMs) };
+            _warningTimer.Tick += (_, _) =>
+            {
+                _warningTimer.Stop();
+                WarningBanner.IsVisible = false;
+                UpdateIdleDim();
+            };
+            _warningTimer.Start();
+        });
+    }
+
+    private void UpdateIdleDim()
+    {
+        var shouldDim = _idleDim && _isIdle && !_isHovered && !_expanded && !WarningBanner.IsVisible;
+        ContentStack.Opacity = shouldDim ? 0.45 : 1.0;
+    }
+
+    private void OnToggleIdleDimClick(object? sender, RoutedEventArgs e)
+    {
+        _idleDim = !_idleDim;
+        _state.IdleDim = _idleDim;
+        _state.Save();
+        UpdateIdleDim();
+        UpdateMenuLabels();
+    }
+
+    private void OnCardPointerEntered(object? sender, PointerEventArgs e)
+    {
+        _isHovered = true;
+        ActionButtons.Opacity = 1.0;
+        UpdateIdleDim();
+    }
+
+    private void OnCardPointerExited(object? sender, PointerEventArgs e)
+    {
+        _isHovered = false;
+        ActionButtons.Opacity = 0.2;
+        UpdateIdleDim();
+    }
+
     private void OnReloadConfigClick(object? sender, RoutedEventArgs e)
     {
         _service.ReloadConfig();
@@ -763,6 +853,7 @@ public partial class GpuOverlayWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _pixelShiftTimer?.Stop();
+        _warningTimer?.Stop();
         _service.SnapshotUpdated -= OnSnapshot;
         base.OnClosed(e);
     }

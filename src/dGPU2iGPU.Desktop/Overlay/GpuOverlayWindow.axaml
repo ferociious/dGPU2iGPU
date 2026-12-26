@@ -52,6 +52,7 @@
     </Style>
   </Window.Styles>
 
+  <LayoutTransformControl x:Name="ScaleHost">
   <Border x:Name="RootCard"
           Background="#D911131A"
           BorderBrush="#33FFFFFF"
@@ -60,7 +61,9 @@
           Padding="16,13"
           PointerPressed="OnCardPointerPressed"
           PointerMoved="OnCardPointerMoved"
-          PointerReleased="OnCardPointerReleased">
+          PointerReleased="OnCardPointerReleased"
+          PointerEntered="OnCardPointerEntered"
+          PointerExited="OnCardPointerExited">
     <Border.ContextMenu>
       <ContextMenu>
         <MenuItem Header="Hide Overlay" Click="OnHideClick" />
@@ -69,11 +72,16 @@
         <MenuItem x:Name="MenuAutoHideFullscreen" Header="Auto-Hide in Fullscreen" Click="OnToggleAutoHideClick" />
         <MenuItem x:Name="MenuClickThrough" Header="Click-Through Mode" Click="OnToggleClickThroughClick" />
         <MenuItem x:Name="MenuPixelShift" Header="✓ OLED Pixel Shift" Click="OnTogglePixelShiftClick" />
+        <MenuItem x:Name="MenuIdleDim" Header="✓ Idle Auto-Dim" Click="OnToggleIdleDimClick" />
         <Separator />
         <MenuItem Header="Transparent (0%)" Click="OnOpacityTransparentClick" />
         <MenuItem Header="Glass Clear (65%)" Click="OnOpacityClearClick" />
         <MenuItem Header="Glass Frosted (85%)" Click="OnOpacityFrostedClick" />
         <MenuItem Header="Glass Solid (95%)" Click="OnOpacitySolidClick" />
+        <Separator />
+        <MenuItem Header="Size: Small (85%)" Click="OnScaleSmallClick" />
+        <MenuItem Header="Size: Default (100%)" Click="OnScaleDefaultClick" />
+        <MenuItem Header="Size: Large (120%)" Click="OnScaleLargeClick" />
         <Separator />
         <MenuItem Header="Toggle Pending Queue" Click="OnToggleQueueClick" />
         <MenuItem Header="Reload Config" Click="OnReloadConfigClick" />
@@ -83,24 +91,56 @@
     </Border.ContextMenu>
 
     <StackPanel x:Name="ContentStack" Spacing="10">
+      <StackPanel.Transitions>
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.4" />
+        </Transitions>
+      </StackPanel.Transitions>
+
+      <!-- Pre-switch VRAM warning banner -->
+      <Border x:Name="WarningBanner"
+              IsVisible="False"
+              Background="#33FBBF24"
+              BorderBrush="#88FBBF24"
+              BorderThickness="1"
+              CornerRadius="6"
+              Padding="8,5">
+        <TextBlock x:Name="WarningText"
+                   Text=""
+                   FontSize="11"
+                   FontWeight="SemiBold"
+                   Foreground="#FDE68A"
+                   TextWrapping="Wrap" />
+      </Border>
 
       <!-- Header -->
-      <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
-        <Grid Grid.Column="0" Width="16" Height="16" Margin="0,0,10,0" VerticalAlignment="Center">
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto" VerticalAlignment="Center">
+        <Grid Grid.Column="0" Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center">
           <Ellipse x:Name="StatusGlow" Width="14" Height="14" Stroke="#34D399" StrokeThickness="1.4" Opacity="0.45" />
           <Ellipse x:Name="StatusDot" Width="7" Height="7" Fill="#34D399" />
         </Grid>
 
-        <TextBlock Grid.Column="1"
+        <Border x:Name="GpuBadge" Grid.Column="1" CornerRadius="4" Padding="5,1" Margin="0,0,8,0"
+                Background="#2638BDF8" VerticalAlignment="Center">
+          <TextBlock x:Name="GpuBadgeText" Text="dG" FontSize="10" FontWeight="Bold"
+                     Foreground="#38BDF8" FontFamily="Cascadia Mono, Consolas" />
+        </Border>
+
+        <TextBlock Grid.Column="2"
                    x:Name="TitleText"
                    Text="RTX 5090 Idle"
                    FontSize="13.5"
                    FontWeight="SemiBold"
                    Foreground="#F1F5F9"
                    VerticalAlignment="Center"
-                   Margin="0,0,18,0" />
+                   Margin="0,0,16,0" />
 
-        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+        <StackPanel x:Name="ActionButtons" Grid.Column="3" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Opacity="0.2">
+          <StackPanel.Transitions>
+            <Transitions>
+              <DoubleTransition Property="Opacity" Duration="0:0:0.18" />
+            </Transitions>
+          </StackPanel.Transitions>
           <Button x:Name="BtnPause" Classes="pill-icon" ToolTip.Tip="Pause / Resume GPU workloads" Click="OnPauseClick">
             <Path x:Name="PauseIcon"
                   Data="M 4,2 L 4,10 M 8,2 L 8,10"
@@ -141,7 +181,9 @@
         <TextBlock Grid.Row="0" Grid.Column="1" x:Name="DGpuPctText" Text="0%" FontSize="11.5" FontWeight="SemiBold" Foreground="#F1F5F9"
                    HorizontalAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
         <Border Grid.Row="0" Grid.Column="2" Height="7" CornerRadius="3.5" Background="#1E2534" VerticalAlignment="Center" Margin="0,0,12,0" ClipToBounds="True">
-          <Border x:Name="DGpuBarFill" HorizontalAlignment="Left" Width="0" Height="7" CornerRadius="3.5" Background="#34D399" />
+          <Border x:Name="DGpuBarFill" HorizontalAlignment="Left" Width="0" Height="7" CornerRadius="3.5" Background="#34D399">
+            <Border.Transitions><Transitions><DoubleTransition Property="Width" Duration="0:0:0.35" Easing="CubicEaseOut" /></Transitions></Border.Transitions>
+          </Border>
         </Border>
         <TextBlock Grid.Row="0" Grid.Column="3" x:Name="DGpuMetaText" Text="--W" FontSize="11" Foreground="#94A3B8"
                    VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
@@ -151,7 +193,9 @@
         <TextBlock Grid.Row="2" Grid.Column="1" x:Name="DGpuVramPctText" Text="--%" FontSize="10.5" FontWeight="Medium" Foreground="#94A3B8"
                    HorizontalAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
         <Border Grid.Row="2" Grid.Column="2" Height="5" CornerRadius="2.5" Background="#1E2534" VerticalAlignment="Center" Margin="0,0,12,0" ClipToBounds="True">
-          <Border x:Name="DGpuVramBarFill" HorizontalAlignment="Left" Width="0" Height="5" CornerRadius="2.5" Background="#38BDF8" />
+          <Border x:Name="DGpuVramBarFill" HorizontalAlignment="Left" Width="0" Height="5" CornerRadius="2.5" Background="#38BDF8">
+            <Border.Transitions><Transitions><DoubleTransition Property="Width" Duration="0:0:0.35" Easing="CubicEaseOut" /></Transitions></Border.Transitions>
+          </Border>
         </Border>
         <TextBlock Grid.Row="2" Grid.Column="3" x:Name="DGpuVramMetaText" Text="--/--G" FontSize="10.5" Foreground="#64748B"
                    VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
@@ -161,7 +205,9 @@
         <TextBlock Grid.Row="4" Grid.Column="1" x:Name="IGpuPctText" Text="--%" FontSize="11.5" FontWeight="SemiBold" Foreground="#F1F5F9"
                    HorizontalAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
         <Border Grid.Row="4" Grid.Column="2" Height="7" CornerRadius="3.5" Background="#1E2534" VerticalAlignment="Center" Margin="0,0,12,0" ClipToBounds="True">
-          <Border x:Name="IGpuBarFill" HorizontalAlignment="Left" Width="0" Height="7" CornerRadius="3.5" Background="#38BDF8" />
+          <Border x:Name="IGpuBarFill" HorizontalAlignment="Left" Width="0" Height="7" CornerRadius="3.5" Background="#38BDF8">
+            <Border.Transitions><Transitions><DoubleTransition Property="Width" Duration="0:0:0.35" Easing="CubicEaseOut" /></Transitions></Border.Transitions>
+          </Border>
         </Border>
         <TextBlock Grid.Row="4" Grid.Column="3" x:Name="IGpuMetaText" Text="Radeon" FontSize="11" Foreground="#64748B"
                    VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
@@ -171,7 +217,9 @@
         <TextBlock Grid.Row="6" Grid.Column="1" x:Name="IGpuVramPctText" Text="--%" FontSize="10.5" FontWeight="Medium" Foreground="#94A3B8"
                    HorizontalAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
         <Border Grid.Row="6" Grid.Column="2" Height="5" CornerRadius="2.5" Background="#1E2534" VerticalAlignment="Center" Margin="0,0,12,0" ClipToBounds="True">
-          <Border x:Name="IGpuVramBarFill" HorizontalAlignment="Left" Width="0" Height="5" CornerRadius="2.5" Background="#38BDF8" />
+          <Border x:Name="IGpuVramBarFill" HorizontalAlignment="Left" Width="0" Height="5" CornerRadius="2.5" Background="#38BDF8">
+            <Border.Transitions><Transitions><DoubleTransition Property="Width" Duration="0:0:0.35" Easing="CubicEaseOut" /></Transitions></Border.Transitions>
+          </Border>
         </Border>
         <TextBlock Grid.Row="6" Grid.Column="3" x:Name="IGpuVramMetaText" Text="--/--G" FontSize="10.5" Foreground="#64748B"
                    VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
@@ -186,4 +234,5 @@
 
     </StackPanel>
   </Border>
+  </LayoutTransformControl>
 </Window>
