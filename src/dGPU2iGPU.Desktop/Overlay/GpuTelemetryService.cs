@@ -231,10 +231,11 @@ public sealed class GpuTelemetryService : IDisposable
             if (string.IsNullOrEmpty(topVramTooltip)) topVramTooltip = "No active GPU processes";
 
             var topRamTooltip = SampleTopRamTooltip();
+            var (sysRamUsedGb, sysRamTotalGb) = SampleSystemRam();
 
             var snapshot = new GpuTelemetrySnapshot(
                 label, colorKey, util, vramUsedGb, vramTotalGb, watts, _igpuUtil, _igpuMeta, queue, _paused,
-                _igpuUsedGb, _igpuTotalGb, tempC, topVramTooltip, topRamTooltip);
+                _igpuUsedGb, _igpuTotalGb, tempC, topVramTooltip, topRamTooltip, sysRamUsedGb, sysRamTotalGb);
             LastSnapshot = snapshot;
             SnapshotUpdated?.Invoke(snapshot);
 
@@ -247,6 +248,67 @@ public sealed class GpuTelemetryService : IDisposable
                 break;
             }
         }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MemoryStatusEx
+    {
+        public uint dwLength;
+        public uint dwMemoryLoad;
+        public ulong ullTotalPhys;
+        public ulong ullAvailPhys;
+        public ulong ullTotalPageFile;
+        public ulong ullAvailPageFile;
+        public ulong ullTotalVirtual;
+        public ulong ullAvailVirtual;
+        public ulong ullAvailExtendedVirtual;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx lpBuffer);
+
+    private static (double UsedGb, double TotalGb) SampleSystemRam()
+    {
+        try
+        {
+            if (OperatingSystem.IsLinux() && File.Exists("/proc/meminfo"))
+            {
+                double totalKb = 0, availKb = 0;
+                foreach (var line in File.ReadLines("/proc/meminfo"))
+                {
+                    if (line.StartsWith("MemTotal:", StringComparison.Ordinal))
+                    {
+                        var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                        if (parts.Length >= 2) double.TryParse(parts[1], out totalKb);
+                    }
+                    else if (line.StartsWith("MemAvailable:", StringComparison.Ordinal))
+                    {
+                        var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                        if (parts.Length >= 2) double.TryParse(parts[1], out availKb);
+                    }
+                    if (totalKb > 0 && availKb > 0) break;
+                }
+                if (totalKb > 0)
+                {
+                    var totalGb = totalKb / (1024.0 * 1024.0);
+                    var usedGb = Math.Max(0, (totalKb - availKb) / (1024.0 * 1024.0));
+                    return (usedGb, totalGb);
+                }
+            }
+            else if (OperatingSystem.IsWindows())
+            {
+                var ms = new MemoryStatusEx { dwLength = (uint)Marshal.SizeOf<MemoryStatusEx>() };
+                if (GlobalMemoryStatusEx(ref ms) && ms.ullTotalPhys > 0)
+                {
+                    var totalGb = ms.ullTotalPhys / (1024.0 * 1024.0 * 1024.0);
+                    var usedGb = (ms.ullTotalPhys - ms.ullAvailPhys) / (1024.0 * 1024.0 * 1024.0);
+                    return (usedGb, totalGb);
+                }
+            }
+        }
+        catch { }
+
+        return (0, 0);
     }
 
     private static string SampleTopRamTooltip()

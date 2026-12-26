@@ -187,8 +187,8 @@
         </StackPanel>
       </Grid>
 
-      <!-- Meter Grid (4 bars: dGPU util + VRAM, iGPU util + RAM) -->
-      <Grid x:Name="MeterGrid" ColumnDefinitions="36,38,*,Auto" RowDefinitions="Auto,5,Auto,10,Auto,5,Auto">
+      <!-- Meter Grid (5 bars: dGPU util + VRAM, iGPU util + iVRAM, System RAM) -->
+      <Grid x:Name="MeterGrid" ColumnDefinitions="40,38,*,Auto" RowDefinitions="Auto,5,Auto,10,Auto,5,Auto,10,Auto">
         <!-- dGPU Util Row -->
         <TextBlock x:Name="LblDGpu" Grid.Row="0" Grid.Column="0" Text="dGPU" FontSize="11" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" />
         <TextBlock Grid.Row="0" Grid.Column="1" x:Name="DGpuPctText" Text="0%" FontSize="11.5" FontWeight="SemiBold" Foreground="#F1F5F9"
@@ -238,13 +238,12 @@
         <TextBlock Grid.Row="4" Grid.Column="3" x:Name="IGpuMetaText" Text="Radeon" FontSize="11" Foreground="#64748B"
                    VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
 
-        <!-- iGPU RAM Row -->
-        <TextBlock x:Name="LblRam" Grid.Row="6" Grid.Column="0" Text="RAM" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" />
+        <!-- iGPU iVRAM Row -->
+        <TextBlock x:Name="LblIGpuVram" Grid.Row="6" Grid.Column="0" Text="iVRAM" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" />
         <TextBlock Grid.Row="6" Grid.Column="1" x:Name="IGpuVramPctText" Text="--%" FontSize="10.5" FontWeight="Medium" Foreground="#94A3B8"
                    HorizontalAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
         <Grid Grid.Row="6" Grid.Column="2" VerticalAlignment="Center" Margin="0,0,10,0">
-          <Border x:Name="IGpuVramTrack" Height="5" CornerRadius="2.5" Background="Transparent" ClipToBounds="True"
-                  ToolTip.Tip="Top RAM processes">
+          <Border x:Name="IGpuVramTrack" Height="5" CornerRadius="2.5" Background="Transparent" ClipToBounds="True">
             <Border x:Name="IGpuVramBarFill" HorizontalAlignment="Left" Width="0" Height="5" CornerRadius="2.5" Background="#38BDF8">
               <Border.Transitions><Transitions><DoubleTransition Property="Width" Duration="0:0:0.35" Easing="CubicEaseOut" /></Transitions></Border.Transitions>
             </Border>
@@ -253,6 +252,23 @@
                     IsHitTestVisible="False" VerticalAlignment="Center" />
         </Grid>
         <TextBlock Grid.Row="6" Grid.Column="3" x:Name="IGpuVramMetaText" Text="--/--G" FontSize="10.5" Foreground="#64748B"
+                   VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
+
+        <!-- System RAM Row -->
+        <TextBlock x:Name="LblRam" Grid.Row="8" Grid.Column="0" Text="RAM" FontSize="11" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" />
+        <TextBlock Grid.Row="8" Grid.Column="1" x:Name="SysRamPctText" Text="--%" FontSize="11.5" FontWeight="SemiBold" Foreground="#F1F5F9"
+                   HorizontalAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
+        <Grid Grid.Row="8" Grid.Column="2" VerticalAlignment="Center" Margin="0,0,10,0">
+          <Border x:Name="SysRamTrack" Height="7" CornerRadius="3.5" Background="Transparent" ClipToBounds="True"
+                  ToolTip.Tip="Top RAM processes">
+            <Border x:Name="SysRamBarFill" HorizontalAlignment="Left" Width="0" Height="7" CornerRadius="3.5" Background="#34D399">
+              <Border.Transitions><Transitions><DoubleTransition Property="Width" Duration="0:0:0.35" Easing="CubicEaseOut" /></Transitions></Border.Transitions>
+            </Border>
+          </Border>
+          <Polyline x:Name="SysRamSparkline" Height="13" Stroke="#B3F1F5F9" StrokeThickness="1.1"
+                    IsHitTestVisible="False" VerticalAlignment="Center" />
+        </Grid>
+        <TextBlock Grid.Row="8" Grid.Column="3" x:Name="SysRamMetaText" Text="--/--G" FontSize="11" Foreground="#64748B"
                    VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
       </Grid>
 

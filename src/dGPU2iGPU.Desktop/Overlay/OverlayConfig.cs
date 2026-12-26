@@ -166,4 +166,6 @@ public sealed record GpuTelemetrySnapshot(
     double IGpuVramTotalGb = 0,
     int TempC = 0,
     string TopVramTooltip = "",
-    string TopRamTooltip = "");
+    string TopRamTooltip = "",
+    double SysRamUsedGb = 0,
+    double SysRamTotalGb = 0);

@@ -67,6 +67,7 @@ public partial class GpuOverlayWindow : Window
     private readonly Queue<int> _dGpuVramHistory = new();
     private readonly Queue<int> _iGpuHistory = new();
     private readonly Queue<int> _iGpuVramHistory = new();
+    private readonly Queue<int> _sysRamHistory = new();
     private const int SparklineMaxSamples = 30;
     private GpuTelemetrySnapshot? _lastSnapshot;
     private int _dragQueueIdx = -1;
@@ -372,12 +373,14 @@ public partial class GpuOverlayWindow : Window
             LblDGpu.Foreground = brightLabel;
             LblVram.Foreground = brightLabel;
             LblIGpu.Foreground = brightLabel;
+            LblIGpuVram.Foreground = brightLabel;
             LblRam.Foreground = brightLabel;
             DGpuVramPctText.Foreground = TextPrimary;
             IGpuVramPctText.Foreground = TextPrimary;
             DGpuVramMetaText.Foreground = brightLabel;
             IGpuVramMetaText.Foreground = brightLabel;
             IGpuMetaText.Foreground = brightLabel;
+            SysRamMetaText.Foreground = brightLabel;
         }
         else
         {
@@ -386,12 +389,14 @@ public partial class GpuOverlayWindow : Window
             LblDGpu.Foreground = mutedLabel;
             LblVram.Foreground = mutedLabel;
             LblIGpu.Foreground = mutedLabel;
+            LblIGpuVram.Foreground = mutedLabel;
             LblRam.Foreground = mutedLabel;
             DGpuVramPctText.Foreground = TextMuted;
             IGpuVramPctText.Foreground = TextMuted;
             DGpuVramMetaText.Foreground = Dim;
             IGpuVramMetaText.Foreground = Dim;
             IGpuMetaText.Foreground = Dim;
+            SysRamMetaText.Foreground = Dim;
         }
 
         if (save)
@@ -443,8 +448,8 @@ public partial class GpuOverlayWindow : Window
             UpdateSparkline(DGpuSparkline, _dGpuHistory, snap.DGpuUtil, 13.0);
             ToolTip.SetTip(DGpuVramTrack, snap.TopVramTooltip);
             ToolTip.SetTip(DGpuVramMetaText, snap.TopVramTooltip);
-            ToolTip.SetTip(IGpuVramTrack, snap.TopRamTooltip);
-            ToolTip.SetTip(IGpuVramMetaText, snap.TopRamTooltip);
+            ToolTip.SetTip(SysRamTrack, snap.TopRamTooltip);
+            ToolTip.SetTip(SysRamMetaText, snap.TopRamTooltip);
             if (snap.VramTotalGb > 0)
             {
                 DGpuMetaText.Text = snap.TempC > 0 ? $"{snap.Watts}W · {snap.TempC}°C" : $"{snap.Watts}W";
@@ -505,6 +510,23 @@ public partial class GpuOverlayWindow : Window
                 IGpuVramPctText.Text = "--%";
                 IGpuVramBarFill.Width = 0;
                 IGpuVramMetaText.Text = "--/--G";
+            }
+
+            if (snap.SysRamTotalGb > 0)
+            {
+                var srPct = (int)Math.Round(Math.Clamp(snap.SysRamUsedGb / snap.SysRamTotalGb, 0, 1) * 100);
+                var srCol = _monochrome ? monoBar : (srPct >= 85 ? Amber : (srPct >= 50 ? Sky : Emerald));
+                SysRamPctText.Text = $"{srPct}%";
+                SysRamBarFill.Width = barMax * srPct / 100.0;
+                SysRamBarFill.Background = srCol;
+                SysRamMetaText.Text = $"{snap.SysRamUsedGb:0.0}/{snap.SysRamTotalGb:0}G";
+                UpdateSparkline(SysRamSparkline, _sysRamHistory, srPct, 13.0);
+            }
+            else
+            {
+                SysRamPctText.Text = "--%";
+                SysRamBarFill.Width = 0;
+                SysRamMetaText.Text = "--/--G";
             }
 
             if (_expanded)
@@ -790,10 +812,16 @@ public partial class GpuOverlayWindow : Window
                 var ivPct = (int)Math.Round(Math.Clamp(_lastSnapshot.IGpuVramUsedGb / _lastSnapshot.IGpuVramTotalGb, 0, 1) * 100);
                 IGpuVramBarFill.Width = barMax * ivPct / 100.0;
             }
+            if (_lastSnapshot.SysRamTotalGb > 0)
+            {
+                var srPct = (int)Math.Round(Math.Clamp(_lastSnapshot.SysRamUsedGb / _lastSnapshot.SysRamTotalGb, 0, 1) * 100);
+                SysRamBarFill.Width = barMax * srPct / 100.0;
+            }
             UpdateSparkline(DGpuSparkline, _dGpuHistory, _lastSnapshot.DGpuUtil, 13.0, append: false);
             UpdateSparkline(DGpuVramSparkline, _dGpuVramHistory, 0, 11.0, append: false);
             UpdateSparkline(IGpuSparkline, _iGpuHistory, 0, 13.0, append: false);
             UpdateSparkline(IGpuVramSparkline, _iGpuVramHistory, 0, 11.0, append: false);
+            UpdateSparkline(SysRamSparkline, _sysRamHistory, 0, 13.0, append: false);
         }
     }
 
@@ -812,6 +840,7 @@ public partial class GpuOverlayWindow : Window
         DGpuVramMetaText.IsVisible = !narrow;
         IGpuMetaText.IsVisible = !narrow;
         IGpuVramMetaText.IsVisible = !narrow;
+        SysRamMetaText.IsVisible = !narrow;
         RootCard.Padding = narrow ? new Thickness(10, 8) : new Thickness(16, 13);
     }
 
