@@ -109,8 +109,23 @@ public static class PlatformServices
                 if (enable)
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    var dotnetRoot = Environment.GetEnvironmentVariable("DOTNET_ROOT");
+                    if (string.IsNullOrWhiteSpace(dotnetRoot))
+                    {
+                        var homeDotnet = Path.Combine(
+                            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".dotnet");
+                        if (Directory.Exists(homeDotnet))
+                        {
+                            dotnetRoot = homeDotnet;
+                        }
+                    }
+
+                    var execLine = !string.IsNullOrWhiteSpace(dotnetRoot)
+                        ? $"env DOTNET_ROOT=\"{dotnetRoot}\" \"{exe}\""
+                        : $"\"{exe}\"";
+
                     File.WriteAllText(path,
-                        "[Desktop Entry]\nType=Application\nName=dGPU2iGPU\nExec=\"" + exe + "\"\nX-GNOME-Autostart-enabled=true\n");
+                        $"[Desktop Entry]\nType=Application\nName=dGPU2iGPU\nExec={execLine}\nX-GNOME-Autostart-enabled=true\n");
                     log?.Info($"Enabled Linux autostart at {path}.");
                 }
                 else if (File.Exists(path))
