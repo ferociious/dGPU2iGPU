@@ -74,6 +74,7 @@
         <MenuItem x:Name="MenuClickThrough" Header="Click-Through Mode" Click="OnToggleClickThroughClick" />
         <MenuItem x:Name="MenuPixelShift" Header="✓ OLED Pixel Shift" Click="OnTogglePixelShiftClick" />
         <MenuItem x:Name="MenuIdleDim" Header="✓ Idle Auto-Dim" Click="OnToggleIdleDimClick" />
+        <MenuItem x:Name="MenuMonochrome" Header="Monochrome (OLED)" Click="OnToggleMonochromeClick" />
         <MenuItem x:Name="MenuResizable" Header="Resize Window" Click="OnToggleResizableClick" />
         <MenuItem Header="Reset Size (Auto)" Click="OnResetSizeClick" />
         <Separator />

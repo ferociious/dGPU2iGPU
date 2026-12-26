@@ -38,7 +38,9 @@ public partial class GpuOverlayWindow : Window
     private bool _clickThrough;
     private bool _pixelShift;
     private bool _idleDim;
+    private bool _monochrome;
     private bool _resizable;
+    private GpuMode _activeGpuMode = GpuMode.DGpu;
     private bool _resizing;
     private PixelPoint _resizeStartScreen;
     private double _resizeStartW;
@@ -84,6 +86,7 @@ public partial class GpuOverlayWindow : Window
         _clickThrough = _state.ClickThrough;
         _pixelShift = _state.PixelShift;
         _idleDim = _state.IdleDim;
+        _monochrome = _state.Monochrome;
         _resizable = _state.Resizable;
         ApplyCompactMode();
         ApplyResizableMode(restoreSize: true);
@@ -113,6 +116,7 @@ public partial class GpuOverlayWindow : Window
         MenuClickThrough.Header = _clickThrough ? "✓ Click-Through Mode" : "Click-Through Mode";
         MenuPixelShift.Header = _pixelShift ? "✓ OLED Pixel Shift" : "OLED Pixel Shift";
         MenuIdleDim.Header = _idleDim ? "✓ Idle Auto-Dim" : "Idle Auto-Dim";
+        MenuMonochrome.Header = _monochrome ? "✓ Monochrome (OLED)" : "Monochrome (OLED)";
         MenuResizable.Header = _resizable ? "✓ Resize Window" : "Resize Window";
     }
 
@@ -281,6 +285,16 @@ public partial class GpuOverlayWindow : Window
         _pixelShiftStep = 0;
         _state.X = _anchorPos.X;
         _state.Y = _anchorPos.Y;
+        if (_activeGpuMode == GpuMode.IGpu)
+        {
+            _state.IGpuX = _anchorPos.X;
+            _state.IGpuY = _anchorPos.Y;
+        }
+        else
+        {
+            _state.DGpuX = _anchorPos.X;
+            _state.DGpuY = _anchorPos.Y;
+        }
         _state.Save();
     }
 
@@ -390,14 +404,16 @@ public partial class GpuOverlayWindow : Window
                       !snap.IsPaused;
             UpdateIdleDim();
 
-            var accent = snap.IsPaused ? Rose : ResolveBrush(snap.ColorKey);
+            var monoBar = Brush.Parse("#CBD5E1");
+            var monoDim = Brush.Parse("#94A3B8");
+            var accent = snap.IsPaused ? Rose : (_monochrome ? monoBar : ResolveBrush(snap.ColorKey));
             StatusDot.Fill = accent;
             StatusGlow.Stroke = accent;
             TitleText.Text = snap.IsPaused ? $"Paused · {snap.Label}" : snap.Label;
 
-            var dCol = snap.IsPaused ? Rose : (snap.DGpuUtil >= 85 ? Amber : (snap.DGpuUtil >= 40 ? Sky : Emerald));
+            var dCol = snap.IsPaused ? Rose : (_monochrome ? monoBar : (snap.DGpuUtil >= 85 ? Amber : (snap.DGpuUtil >= 40 ? Sky : Emerald)));
             DGpuPctText.Text = $"{snap.DGpuUtil}%";
-            DGpuPctText.Foreground = snap.IsPaused ? Rose : (snap.DGpuUtil >= 85 ? Amber : TextPrimary);
+            DGpuPctText.Foreground = snap.IsPaused ? Rose : (_monochrome ? TextPrimary : (snap.DGpuUtil >= 85 ? Amber : TextPrimary));
             var barMax = GetBarMaxWidth();
             DGpuBarFill.Width = barMax * Math.Clamp(snap.DGpuUtil, 0, 100) / 100.0;
             DGpuBarFill.Background = dCol;
@@ -407,7 +423,7 @@ public partial class GpuOverlayWindow : Window
             if (snap.VramTotalGb > 0)
             {
                 DGpuMetaText.Text = snap.TempC > 0 ? $"{snap.Watts}W · {snap.TempC}°C" : $"{snap.Watts}W";
-                DGpuMetaText.Foreground = snap.TempC >= 85 ? Rose : (snap.TempC >= 75 ? Amber : TextMuted);
+                DGpuMetaText.Foreground = _monochrome ? monoDim : (snap.TempC >= 85 ? Rose : (snap.TempC >= 75 ? Amber : TextMuted));
             }
             else
             {
@@ -418,7 +434,7 @@ public partial class GpuOverlayWindow : Window
             if (snap.VramTotalGb > 0)
             {
                 var dvPct = (int)Math.Round(Math.Clamp(snap.VramUsedGb / snap.VramTotalGb, 0, 1) * 100);
-                var dvCol = snap.IsPaused ? Rose : (dvPct >= 85 ? Amber : (dvPct >= 40 ? Sky : Emerald));
+                var dvCol = snap.IsPaused ? Rose : (_monochrome ? monoDim : (dvPct >= 85 ? Amber : (dvPct >= 40 ? Sky : Emerald)));
                 DGpuVramPctText.Text = $"{dvPct}%";
                 DGpuVramBarFill.Width = barMax * dvPct / 100.0;
                 DGpuVramBarFill.Background = dvCol;
@@ -434,7 +450,7 @@ public partial class GpuOverlayWindow : Window
             if (snap.IGpuUtil.HasValue)
             {
                 var iu = snap.IGpuUtil.Value;
-                var iCol = iu >= 85 ? Amber : (iu >= 40 ? Sky : Emerald);
+                var iCol = _monochrome ? monoBar : (iu >= 85 ? Amber : (iu >= 40 ? Sky : Emerald));
                 IGpuPctText.Text = $"{iu}%";
                 IGpuBarFill.Width = barMax * Math.Clamp(iu, 0, 100) / 100.0;
                 IGpuBarFill.Background = iCol;
@@ -450,7 +466,7 @@ public partial class GpuOverlayWindow : Window
             if (snap.IGpuVramTotalGb > 0)
             {
                 var ivPct = (int)Math.Round(Math.Clamp(snap.IGpuVramUsedGb / snap.IGpuVramTotalGb, 0, 1) * 100);
-                var ivCol = ivPct >= 85 ? Amber : (ivPct >= 40 ? Sky : Emerald);
+                var ivCol = _monochrome ? monoDim : (ivPct >= 85 ? Amber : (ivPct >= 40 ? Sky : Emerald));
                 IGpuVramPctText.Text = $"{ivPct}%";
                 IGpuVramBarFill.Width = barMax * ivPct / 100.0;
                 IGpuVramBarFill.Background = ivCol;
@@ -812,11 +828,43 @@ public partial class GpuOverlayWindow : Window
     {
         Dispatcher.UIThread.Post(() =>
         {
+            var changed = _activeGpuMode != mode;
+            _activeGpuMode = mode;
             var isIGpu = mode == GpuMode.IGpu;
             GpuBadgeText.Text = isIGpu ? "iG" : "dG";
-            GpuBadgeText.Foreground = isIGpu ? Emerald : Sky;
-            GpuBadge.Background = Brush.Parse(isIGpu ? "#2634D399" : "#2638BDF8");
+            if (_monochrome)
+            {
+                GpuBadgeText.Foreground = TextPrimary;
+                GpuBadge.Background = Brush.Parse("#26E2E8F0");
+            }
+            else
+            {
+                GpuBadgeText.Foreground = isIGpu ? Emerald : Sky;
+                GpuBadge.Background = Brush.Parse(isIGpu ? "#2634D399" : "#2638BDF8");
+            }
+
+            if (changed)
+            {
+                var savedX = isIGpu ? _state.IGpuX : _state.DGpuX;
+                var savedY = isIGpu ? _state.IGpuY : _state.DGpuY;
+                if (savedX.HasValue && savedY.HasValue)
+                {
+                    _anchorPos = new PixelPoint(savedX.Value, savedY.Value);
+                    _pixelShiftStep = 0;
+                    Position = _anchorPos;
+                }
+            }
         });
+    }
+
+    private void OnToggleMonochromeClick(object? sender, RoutedEventArgs e)
+    {
+        _monochrome = !_monochrome;
+        _state.Monochrome = _monochrome;
+        _state.Save();
+        UpdateMenuLabels();
+        SetActiveGpuMode(_activeGpuMode);
+        if (_lastSnapshot is not null) OnSnapshot(_lastSnapshot);
     }
 
     public void ShowWarning(string message, int durationMs = 4500)

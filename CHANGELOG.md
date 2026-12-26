@@ -2,6 +2,17 @@
 
 All notable changes to **dGPU2iGPU** are documented in this file.
 
+## [0.2.6] - 2026-12-26
+
+### Added
+- **Responsive Resize Window mode** — Right-click → **Resize Window** enables free resizing with a bottom-right drag grip, proportional downscaling down to 55% for ultra-compact layouts, fluid bar/sparkline stretching when widened, and automatic short-strip collapse.
+- **Live Background Opacity slider (0%–95%)** — Smoothly adjust overlay transparency directly in the context menu with automatic drop-shadow contrast at `≤ 30%`.
+- **Per-GPU overlay position memory** — Remembers separate overlay positions for `dG` and `iG` display modes.
+- **Monochrome (OLED) theme** — Right-click toggle to render all overlay bars, dots, and badges in minimal grayscale/white.
+
+### Fixed
+- Collapsed the invisible `MeterDivider` in transparent mode to remove the extra gap between the header and `dGPU` row.
+
 ## [0.2.5] - 2026-12-26
 
 ### Added
