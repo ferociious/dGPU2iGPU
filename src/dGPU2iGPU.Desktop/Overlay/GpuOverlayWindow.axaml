@@ -187,9 +187,6 @@
         </StackPanel>
       </Grid>
 
-      <!-- Subtle Win11 divider -->
-      <Border x:Name="MeterDivider" Height="1" Background="#1FFFFFFF" Margin="0,1" />
-
       <!-- Meter Grid (4 bars: dGPU util + VRAM, iGPU util + RAM) -->
       <Grid x:Name="MeterGrid" ColumnDefinitions="36,38,*,Auto" RowDefinitions="Auto,5,Auto,10,Auto,5,Auto">
         <!-- dGPU Util Row -->

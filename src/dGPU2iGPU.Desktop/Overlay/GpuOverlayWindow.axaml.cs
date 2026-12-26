@@ -114,7 +114,6 @@ public partial class GpuOverlayWindow : Window
 
     private void ApplyCompactMode()
     {
-        MeterDivider.IsVisible = !_compact;
         MeterGrid.IsVisible = !_compact;
     }
 
@@ -342,7 +341,6 @@ public partial class GpuOverlayWindow : Window
         {
             RootCard.Background = Brushes.Transparent;
             RootCard.BorderBrush = Brushes.Transparent;
-            MeterDivider.IsVisible = false;
             TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
         }
         else
@@ -351,7 +349,6 @@ public partial class GpuOverlayWindow : Window
             var borderAlpha = (byte)Math.Round(Math.Clamp(alpha * 0.25, 0, 0.25) * 255);
             RootCard.Background = new SolidColorBrush(Color.FromArgb(aByte, 0x11, 0x13, 0x1A));
             RootCard.BorderBrush = new SolidColorBrush(Color.FromArgb(borderAlpha, 0xFF, 0xFF, 0xFF));
-            MeterDivider.IsVisible = !_compact && !(_resizable && SizeToContent == SizeToContent.Manual && Bounds.Height < 105);
             TransparencyLevelHint =
             [
                 WindowTransparencyLevel.AcrylicBlur,
@@ -806,8 +803,6 @@ public partial class GpuOverlayWindow : Window
         var effectiveHeight = height / scale;
         var shortStrip = SizeToContent == SizeToContent.Manual && effectiveHeight < 105;
         var hideMeters = _compact || shortStrip;
-        var isTransparent = (_state.Opacity ?? 0.85) <= 0.05;
-        MeterDivider.IsVisible = !hideMeters && !isTransparent;
         MeterGrid.IsVisible = !hideMeters;
 
         var narrow = width < 210;
