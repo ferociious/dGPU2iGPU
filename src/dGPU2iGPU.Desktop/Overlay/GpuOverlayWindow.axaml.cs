@@ -443,6 +443,8 @@ public partial class GpuOverlayWindow : Window
             UpdateSparkline(DGpuSparkline, _dGpuHistory, snap.DGpuUtil, 13.0);
             ToolTip.SetTip(DGpuVramTrack, snap.TopVramTooltip);
             ToolTip.SetTip(DGpuVramMetaText, snap.TopVramTooltip);
+            ToolTip.SetTip(IGpuVramTrack, snap.TopRamTooltip);
+            ToolTip.SetTip(IGpuVramMetaText, snap.TopRamTooltip);
             if (snap.VramTotalGb > 0)
             {
                 DGpuMetaText.Text = snap.TempC > 0 ? $"{snap.Watts}W · {snap.TempC}°C" : $"{snap.Watts}W";

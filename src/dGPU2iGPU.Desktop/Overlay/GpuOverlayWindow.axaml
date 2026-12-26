@@ -243,7 +243,8 @@
         <TextBlock Grid.Row="6" Grid.Column="1" x:Name="IGpuVramPctText" Text="--%" FontSize="10.5" FontWeight="Medium" Foreground="#94A3B8"
                    HorizontalAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
         <Grid Grid.Row="6" Grid.Column="2" VerticalAlignment="Center" Margin="0,0,10,0">
-          <Border Height="5" CornerRadius="2.5" Background="Transparent" ClipToBounds="True">
+          <Border x:Name="IGpuVramTrack" Height="5" CornerRadius="2.5" Background="Transparent" ClipToBounds="True"
+                  ToolTip.Tip="Top RAM processes">
             <Border x:Name="IGpuVramBarFill" HorizontalAlignment="Left" Width="0" Height="5" CornerRadius="2.5" Background="#38BDF8">
               <Border.Transitions><Transitions><DoubleTransition Property="Width" Duration="0:0:0.35" Easing="CubicEaseOut" /></Transitions></Border.Transitions>
             </Border>

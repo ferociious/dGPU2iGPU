@@ -230,9 +230,11 @@ public sealed class GpuTelemetryService : IDisposable
             var topVramTooltip = string.Join("\n", topVramLines);
             if (string.IsNullOrEmpty(topVramTooltip)) topVramTooltip = "No active GPU processes";
 
+            var topRamTooltip = SampleTopRamTooltip();
+
             var snapshot = new GpuTelemetrySnapshot(
                 label, colorKey, util, vramUsedGb, vramTotalGb, watts, _igpuUtil, _igpuMeta, queue, _paused,
-                _igpuUsedGb, _igpuTotalGb, tempC, topVramTooltip);
+                _igpuUsedGb, _igpuTotalGb, tempC, topVramTooltip, topRamTooltip);
             LastSnapshot = snapshot;
             SnapshotUpdated?.Invoke(snapshot);
 
@@ -244,6 +246,39 @@ public sealed class GpuTelemetryService : IDisposable
             {
                 break;
             }
+        }
+    }
+
+    private static string SampleTopRamTooltip()
+    {
+        try
+        {
+            var byName = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            foreach (var p in Process.GetProcesses())
+            {
+                try
+                {
+                    var mb = p.WorkingSet64 / (1024.0 * 1024.0);
+                    if (mb < 20) continue;
+                    var name = CleanProcessDisplayName(p.ProcessName);
+                    byName[name] = byName.GetValueOrDefault(name) + mb;
+                }
+                catch { }
+                finally { p.Dispose(); }
+            }
+
+            var lines = byName
+                .OrderByDescending(kv => kv.Value)
+                .Take(5)
+                .Select(kv => kv.Value >= 1024
+                    ? $"{kv.Key} · {kv.Value / 1024.0:0.0}G"
+                    : $"{kv.Key} · {kv.Value:0}M");
+            var res = string.Join("\n", lines);
+            return string.IsNullOrEmpty(res) ? "No process data" : res;
+        }
+        catch
+        {
+            return "No process data";
         }
     }
 
