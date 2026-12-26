@@ -217,35 +217,54 @@ public static class PlatformServices
         return sawD ? GpuMode.DGpu : null;
     }
 
-    private static GpuMode? DetectLinuxGpu()
+    private static IReadOnlyList<(string Connector, GpuMode Mode, bool Enabled)> EnumerateLinuxConnectedOutputs()
     {
+        var results = new List<(string Connector, GpuMode Mode, bool Enabled)>();
         try
         {
-            var sawD = false;
-            var sawI = false;
             foreach (var dir in Directory.EnumerateDirectories("/sys/class/drm", "card*-*"))
             {
                 var statusPath = Path.Combine(dir, "status");
                 var enabledPath = Path.Combine(dir, "enabled");
                 if (!File.Exists(statusPath) || !File.Exists(enabledPath)) continue;
                 if (File.ReadAllText(statusPath).Trim() != "connected") continue;
-                if (File.ReadAllText(enabledPath).Trim() != "enabled") continue;
 
-                var vendorPath = Path.Combine(dir, "device", "vendor");
+                var dirName = Path.GetFileName(dir);
+                var dashIdx = dirName.IndexOf('-');
+                if (dashIdx <= 0 || dashIdx >= dirName.Length - 1) continue;
+
+                var cardName = dirName[..dashIdx];
+                var connector = dirName[(dashIdx + 1)..];
+                var vendorPath = Path.Combine("/sys/class/drm", cardName, "device", "vendor");
                 if (!File.Exists(vendorPath)) continue;
-                var vendor = File.ReadAllText(vendorPath).Trim().ToLowerInvariant();
-                if (vendor == "0x10de") sawD = true;
-                else if (vendor is "0x1002" or "0x8086") sawI = true;
-            }
 
-            if (sawD && !sawI) return GpuMode.DGpu;
-            if (sawI && !sawD) return GpuMode.IGpu;
-            return sawD ? GpuMode.DGpu : null;
+                var vendor = File.ReadAllText(vendorPath).Trim().ToLowerInvariant();
+                GpuMode? mode = vendor switch
+                {
+                    "0x10de" => GpuMode.DGpu,
+                    "0x1002" or "0x8086" => GpuMode.IGpu,
+                    _ => null,
+                };
+                if (mode is null) continue;
+
+                var enabled = File.ReadAllText(enabledPath).Trim() == "enabled";
+                results.Add((connector, mode.Value, enabled));
+            }
         }
-        catch
-        {
-            return null;
-        }
+        catch { }
+
+        return results;
+    }
+
+    private static GpuMode? DetectLinuxGpu()
+    {
+        var outputs = EnumerateLinuxConnectedOutputs();
+        var sawD = outputs.Any(o => o.Enabled && o.Mode == GpuMode.DGpu);
+        var sawI = outputs.Any(o => o.Enabled && o.Mode == GpuMode.IGpu);
+
+        if (sawD && !sawI) return GpuMode.DGpu;
+        if (sawI && !sawD) return GpuMode.IGpu;
+        return sawD ? GpuMode.DGpu : null;
     }
 
     // --- Topology Backends ---
@@ -266,8 +285,65 @@ public static class PlatformServices
 
     private sealed class LinuxDisplayTopologyBackend : ITopologyBackend
     {
-        public Task SwitchAsync(GpuMode mode, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
+        private static bool IsKdeSession()
+        {
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("KDE_FULL_SESSION")))
+                return true;
+            var desktop = Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? string.Empty;
+            return desktop.Contains("KDE", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public async Task SwitchAsync(GpuMode mode, CancellationToken cancellationToken = default)
+        {
+            var iGpuOut = Environment.GetEnvironmentVariable("DGPU2IGPU_IGPU_OUTPUT");
+            var dGpuOut = Environment.GetEnvironmentVariable("DGPU2IGPU_DGPU_OUTPUT");
+
+            if (string.IsNullOrWhiteSpace(iGpuOut) || string.IsNullOrWhiteSpace(dGpuOut))
+            {
+                var outputs = EnumerateLinuxConnectedOutputs();
+                iGpuOut = string.IsNullOrWhiteSpace(iGpuOut)
+                    ? outputs.FirstOrDefault(o => o.Mode == GpuMode.IGpu).Connector
+                    : iGpuOut;
+                dGpuOut = string.IsNullOrWhiteSpace(dGpuOut)
+                    ? outputs.FirstOrDefault(o => o.Mode == GpuMode.DGpu).Connector
+                    : dGpuOut;
+            }
+
+            if (string.IsNullOrWhiteSpace(iGpuOut) || string.IsNullOrWhiteSpace(dGpuOut))
+            {
+                throw new InvalidOperationException(
+                    $"Could not detect both iGPU and dGPU Linux outputs (iGPU='{iGpuOut}', dGPU='{dGpuOut}').");
+            }
+
+            var enableOutput = mode == GpuMode.IGpu ? iGpuOut : dGpuOut;
+            var disableOutput = mode == GpuMode.IGpu ? dGpuOut : iGpuOut;
+
+            var useKScreen = IsKdeSession();
+            var tool = useKScreen ? "kscreen-doctor" : "xrandr";
+            var args = useKScreen
+                ? $"output.{enableOutput}.enable output.{disableOutput}.disable"
+                : $"--output {enableOutput} --auto --output {disableOutput} --off";
+
+            using var proc = Process.Start(new ProcessStartInfo(tool, args)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            }) ?? throw new InvalidOperationException($"Failed to start {tool}.");
+
+            var stdoutTask = proc.StandardOutput.ReadToEndAsync(cancellationToken);
+            var stderrTask = proc.StandardError.ReadToEndAsync(cancellationToken);
+            await proc.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+
+            if (proc.ExitCode != 0)
+            {
+                var stderr = await stderrTask.ConfigureAwait(false);
+                var stdout = await stdoutTask.ConfigureAwait(false);
+                var msg = string.IsNullOrWhiteSpace(stderr) ? stdout : stderr;
+                throw new InvalidOperationException($"{tool} exited with code {proc.ExitCode}: {msg.Trim()}");
+            }
+        }
     }
 
     // --- DDC/CI Backends ---
