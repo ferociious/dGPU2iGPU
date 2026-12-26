@@ -156,4 +156,5 @@ public sealed record GpuTelemetrySnapshot(
     bool IsPaused,
     double IGpuVramUsedGb = 0,
     double IGpuVramTotalGb = 0,
-    int TempC = 0);
+    int TempC = 0,
+    string TopVramTooltip = "");

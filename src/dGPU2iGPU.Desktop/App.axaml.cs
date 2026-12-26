@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.IO.Pipes;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -32,6 +33,7 @@ public partial class App : Application
     private MainWindow? _settingsWindow;
     private GpuTelemetryService? _telemetryService;
     private GpuOverlayWindow? _overlayWindow;
+    private CancellationTokenSource? _ipcCts;
     private bool _busy;
     private bool _gameTriggeredSwitch;
     private string? _activeWatchedGame;
@@ -54,6 +56,7 @@ public partial class App : Application
             SyncGpuFromOs();
             InitializeTray(desktop);
             RegisterGlobalHotkey();
+            StartIpcServer();
 
             _pollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
             _pollTimer.Tick += async (_, _) => await OnPollTickAsync();
@@ -61,6 +64,8 @@ public partial class App : Application
 
             desktop.ShutdownRequested += (_, _) =>
             {
+                _ipcCts?.Cancel();
+                _ipcCts?.Dispose();
                 _pollTimer?.Stop();
                 _hotkey?.Dispose();
                 _overlayWindow?.Close();
@@ -265,6 +270,7 @@ public partial class App : Application
         if (_overlayWindow is null)
         {
             _overlayWindow = new GpuOverlayWindow(_telemetryService);
+            _overlayWindow.ToggleDisplayRequested += () => _ = ToggleAsync();
             _overlayWindow.HiddenByUser += () =>
             {
                 _config.EnableGpuOverlay = false;
@@ -332,6 +338,42 @@ public partial class App : Application
         catch { }
 
         Dispatcher.UIThread.Post(UpdateTrayVisuals);
+    }
+
+    private void StartIpcServer()
+    {
+        _ipcCts = new CancellationTokenSource();
+        var ct = _ipcCts.Token;
+        _ = Task.Run(async () =>
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                try
+                {
+                    using var server = new NamedPipeServerStream(
+                        Program.IpcPipeName,
+                        PipeDirection.In,
+                        1,
+                        PipeTransmissionMode.Byte,
+                        PipeOptions.Asynchronous);
+                    await server.WaitForConnectionAsync(ct).ConfigureAwait(false);
+                    using var reader = new StreamReader(server);
+                    var line = (await reader.ReadLineAsync(ct).ConfigureAwait(false))?.Trim();
+                    if (string.Equals(line, "toggle", StringComparison.OrdinalIgnoreCase))
+                    {
+                        Dispatcher.UIThread.Post(() => _ = ToggleAsync());
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+                catch
+                {
+                    try { await Task.Delay(500, ct).ConfigureAwait(false); } catch { break; }
+                }
+            }
+        }, ct);
     }
 
     private void SyncGpuFromOs()

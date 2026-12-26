@@ -86,7 +86,10 @@
         <MenuItem Header="Toggle Pending Queue" Click="OnToggleQueueClick" />
         <MenuItem Header="Reload Config" Click="OnReloadConfigClick" />
         <MenuItem Header="Open Config Folder" Click="OnOpenConfigFolderClick" />
-        <MenuItem Header="Reset Position (Top-Right)" Click="OnResetPositionClick" />
+        <MenuItem Header="Snap to Top-Left" Click="OnSnapTopLeftClick" />
+        <MenuItem Header="Snap to Top-Right" Click="OnResetPositionClick" />
+        <MenuItem Header="Snap to Bottom-Left" Click="OnSnapBottomLeftClick" />
+        <MenuItem Header="Snap to Bottom-Right" Click="OnSnapBottomRightClick" />
       </ContextMenu>
     </Border.ContextMenu>
 
@@ -121,7 +124,9 @@
         </Grid>
 
         <Border x:Name="GpuBadge" Grid.Column="1" CornerRadius="4" Padding="5,1" Margin="0,0,8,0"
-                Background="#2638BDF8" VerticalAlignment="Center">
+                Background="#2638BDF8" VerticalAlignment="Center" Cursor="Hand"
+                ToolTip.Tip="Double-click to switch GPU display"
+                DoubleTapped="OnGpuBadgeDoubleTapped">
           <TextBlock x:Name="GpuBadgeText" Text="dG" FontSize="10" FontWeight="Bold"
                      Foreground="#38BDF8" FontFamily="Cascadia Mono, Consolas" />
         </Border>
@@ -180,11 +185,15 @@
         <TextBlock x:Name="LblDGpu" Grid.Row="0" Grid.Column="0" Text="dGPU" FontSize="11" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" />
         <TextBlock Grid.Row="0" Grid.Column="1" x:Name="DGpuPctText" Text="0%" FontSize="11.5" FontWeight="SemiBold" Foreground="#F1F5F9"
                    HorizontalAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
-        <Border Grid.Row="0" Grid.Column="2" Height="7" CornerRadius="3.5" Background="#1E2534" VerticalAlignment="Center" Margin="0,0,12,0" ClipToBounds="True">
-          <Border x:Name="DGpuBarFill" HorizontalAlignment="Left" Width="0" Height="7" CornerRadius="3.5" Background="#34D399">
-            <Border.Transitions><Transitions><DoubleTransition Property="Width" Duration="0:0:0.35" Easing="CubicEaseOut" /></Transitions></Border.Transitions>
+        <Grid Grid.Row="0" Grid.Column="2" VerticalAlignment="Center" Margin="0,0,12,0">
+          <Border Height="7" CornerRadius="3.5" Background="#1E2534" ClipToBounds="True">
+            <Border x:Name="DGpuBarFill" HorizontalAlignment="Left" Width="0" Height="7" CornerRadius="3.5" Background="#34D399">
+              <Border.Transitions><Transitions><DoubleTransition Property="Width" Duration="0:0:0.35" Easing="CubicEaseOut" /></Transitions></Border.Transitions>
+            </Border>
           </Border>
-        </Border>
+          <Polyline x:Name="DGpuSparkline" Height="13" Stroke="#B3F1F5F9" StrokeThickness="1.1"
+                    IsHitTestVisible="False" VerticalAlignment="Center" />
+        </Grid>
         <TextBlock Grid.Row="0" Grid.Column="3" x:Name="DGpuMetaText" Text="--W" FontSize="11" Foreground="#94A3B8"
                    VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
 
@@ -192,7 +201,8 @@
         <TextBlock x:Name="LblVram" Grid.Row="2" Grid.Column="0" Text="VRAM" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" />
         <TextBlock Grid.Row="2" Grid.Column="1" x:Name="DGpuVramPctText" Text="--%" FontSize="10.5" FontWeight="Medium" Foreground="#94A3B8"
                    HorizontalAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
-        <Border Grid.Row="2" Grid.Column="2" Height="5" CornerRadius="2.5" Background="#1E2534" VerticalAlignment="Center" Margin="0,0,12,0" ClipToBounds="True">
+        <Border x:Name="DGpuVramTrack" Grid.Row="2" Grid.Column="2" Height="5" CornerRadius="2.5" Background="#1E2534" VerticalAlignment="Center" Margin="0,0,12,0" ClipToBounds="True"
+                ToolTip.Tip="No active GPU processes">
           <Border x:Name="DGpuVramBarFill" HorizontalAlignment="Left" Width="0" Height="5" CornerRadius="2.5" Background="#38BDF8">
             <Border.Transitions><Transitions><DoubleTransition Property="Width" Duration="0:0:0.35" Easing="CubicEaseOut" /></Transitions></Border.Transitions>
           </Border>

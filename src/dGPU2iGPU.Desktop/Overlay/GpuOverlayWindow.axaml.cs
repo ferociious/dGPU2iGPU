@@ -57,10 +57,13 @@ public partial class GpuOverlayWindow : Window
         (-4, -4), (-2, -4), (0, -4), (2, -4),
     ];
     private List<QueueItem> _currentQueue = [];
+    private readonly Queue<int> _dGpuHistory = new();
+    private const int SparklineMaxSamples = 30;
     private GpuTelemetrySnapshot? _lastSnapshot;
     private int _dragQueueIdx = -1;
 
     public event Action? HiddenByUser;
+    public event Action? ToggleDisplayRequested;
 
     [Obsolete("Designer/XAML loader only.")]
     public GpuOverlayWindow() : this(new GpuTelemetryService()) { }
@@ -370,6 +373,9 @@ public partial class GpuOverlayWindow : Window
             DGpuPctText.Foreground = snap.IsPaused ? Rose : (snap.DGpuUtil >= 85 ? Amber : TextPrimary);
             DGpuBarFill.Width = BarMaxWidth * Math.Clamp(snap.DGpuUtil, 0, 100) / 100.0;
             DGpuBarFill.Background = dCol;
+            UpdateSparkline(snap.DGpuUtil);
+            ToolTip.SetTip(DGpuVramTrack, snap.TopVramTooltip);
+            ToolTip.SetTip(DGpuVramMetaText, snap.TopVramTooltip);
             if (snap.VramTotalGb > 0)
             {
                 DGpuMetaText.Text = snap.TempC > 0 ? $"{snap.Watts}W · {snap.TempC}°C" : $"{snap.Watts}W";
@@ -736,6 +742,53 @@ public partial class GpuOverlayWindow : Window
         catch { }
     }
 
+    private void UpdateSparkline(int utilPct)
+    {
+        _dGpuHistory.Enqueue(Math.Clamp(utilPct, 0, 100));
+        while (_dGpuHistory.Count > SparklineMaxSamples) _dGpuHistory.Dequeue();
+
+        var pts = new Points();
+        var count = _dGpuHistory.Count;
+        if (count >= 2)
+        {
+            var step = BarMaxWidth / (SparklineMaxSamples - 1);
+            var startX = BarMaxWidth - (count - 1) * step;
+            var i = 0;
+            foreach (var v in _dGpuHistory)
+            {
+                var x = startX + i * step;
+                var y = 12.0 - (v / 100.0) * 11.0;
+                pts.Add(new Point(x, y));
+                i++;
+            }
+        }
+        DGpuSparkline.Points = pts;
+    }
+
+    private void OnGpuBadgeDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        e.Handled = true;
+        ToggleDisplayRequested?.Invoke();
+    }
+
+    private void SnapToCorner(bool right, bool bottom)
+    {
+        var screen = Screens.Primary;
+        if (screen is null) return;
+        var area = screen.WorkingArea;
+        var w = Math.Max(360, (int)Math.Ceiling(Bounds.Width * screen.Scaling));
+        var h = Math.Max(140, (int)Math.Ceiling(Bounds.Height * screen.Scaling));
+        var x = right ? Math.Max(area.X + 16, area.Right - w - 28) : area.X + 24;
+        var y = bottom ? Math.Max(area.Y + 16, area.Bottom - h - 28) : area.Y + 24;
+        _anchorPos = new PixelPoint(x, y);
+        _pixelShiftStep = 0;
+        Position = _anchorPos;
+        SaveCurrentPos();
+    }
+
+    private void OnSnapTopLeftClick(object? sender, RoutedEventArgs e) => SnapToCorner(right: false, bottom: false);
+    private void OnSnapBottomLeftClick(object? sender, RoutedEventArgs e) => SnapToCorner(right: false, bottom: true);
+    private void OnSnapBottomRightClick(object? sender, RoutedEventArgs e) => SnapToCorner(right: true, bottom: true);
     private void OnResetPositionClick(object? sender, RoutedEventArgs e) => PlaceDefaultTopRight();
 
     private void OnToggleLockClick(object? sender, RoutedEventArgs e)

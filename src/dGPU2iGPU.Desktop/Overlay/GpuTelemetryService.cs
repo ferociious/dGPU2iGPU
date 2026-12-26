@@ -217,9 +217,17 @@ public sealed class GpuTelemetryService : IDisposable
                 queue.Add(new QueueItem("Queue empty", "nothing waiting", "idle"));
             }
 
+            var topVramLines = apps
+                .Where(a => a.MemMb > 0)
+                .OrderByDescending(a => a.MemMb)
+                .Take(5)
+                .Select(a => $"{a.Name} · {a.MemMb / 1024.0:0.0}G");
+            var topVramTooltip = string.Join("\n", topVramLines);
+            if (string.IsNullOrEmpty(topVramTooltip)) topVramTooltip = "No active GPU processes";
+
             var snapshot = new GpuTelemetrySnapshot(
                 label, colorKey, util, vramUsedGb, vramTotalGb, watts, _igpuUtil, _igpuMeta, queue, _paused,
-                _igpuUsedGb, _igpuTotalGb, tempC);
+                _igpuUsedGb, _igpuTotalGb, tempC, topVramTooltip);
             LastSnapshot = snapshot;
             SnapshotUpdated?.Invoke(snapshot);
 

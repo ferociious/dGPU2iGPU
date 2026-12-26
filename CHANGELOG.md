@@ -2,6 +2,18 @@
 
 All notable changes to **dGPU2iGPU** are documented in this file.
 
+## [0.2.4] - 2026-12-26
+
+### Fixed
+- **Linux display topology switching** — Replaced the no-op `LinuxDisplayTopologyBackend` stub with `kscreen-doctor` (KDE/Wayland) and `xrandr` (X11) switching using automatic `/sys/class/drm` connector detection.
+- **Linux active GPU detection** — Fixed `DetectLinuxGpu()` to read `/sys/class/drm/card*/device/vendor` instead of the connector directory.
+- **Overlay hidden from Alt+Tab** — Sends `_NET_WM_STATE_SKIP_TASKBAR` + `_NET_WM_STATE_SKIP_PAGER` on Linux (`libX11.so.6`) and sets `WS_EX_TOOLWINDOW` on Windows.
+
+### Added
+- **OLED Burn-In Protection** — Automatic **OLED Pixel Shift** (±4 px orbit every 3 minutes), **Transparent (0%)** background mode with high-contrast text + drop shadow, and **Idle Auto-Dim** (45% opacity at rest).
+- **Overlay UX upgrades** — Smooth 350 ms animated bar transitions, hover-to-reveal header buttons, size presets (`Small 85%` / `Default 100%` / `Large 120%`), **Snap to Corner** presets, live `dG`/`iG` badge (double-click to toggle display), 60-second dGPU utilization sparkline, top VRAM processes tooltip on hover, and on-screen pre-switch VRAM warning banner.
+- **CLI `--toggle` IPC** — `dGPU2iGPU.Desktop --toggle` signals the running instance over named pipe / Unix socket for binding global hotkeys in KDE/Linux DEs.
+
 ## [0.2.3] - 2026-12-25
 
 ### Added
