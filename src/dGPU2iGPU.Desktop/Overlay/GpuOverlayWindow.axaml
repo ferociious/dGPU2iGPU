@@ -82,7 +82,7 @@
       </ContextMenu>
     </Border.ContextMenu>
 
-    <StackPanel Spacing="10">
+    <StackPanel x:Name="ContentStack" Spacing="10">
 
       <!-- Header -->
       <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
@@ -137,7 +137,7 @@
       <!-- Meter Grid (4 bars: dGPU util + VRAM, iGPU util + RAM) -->
       <Grid x:Name="MeterGrid" ColumnDefinitions="36,38,144,Auto" RowDefinitions="Auto,5,Auto,10,Auto,5,Auto">
         <!-- dGPU Util Row -->
-        <TextBlock Grid.Row="0" Grid.Column="0" Text="dGPU" FontSize="11" FontWeight="SemiBold" Foreground="#64748B" VerticalAlignment="Center" />
+        <TextBlock x:Name="LblDGpu" Grid.Row="0" Grid.Column="0" Text="dGPU" FontSize="11" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" />
         <TextBlock Grid.Row="0" Grid.Column="1" x:Name="DGpuPctText" Text="0%" FontSize="11.5" FontWeight="SemiBold" Foreground="#F1F5F9"
                    HorizontalAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
         <Border Grid.Row="0" Grid.Column="2" Height="7" CornerRadius="3.5" Background="#1E2534" VerticalAlignment="Center" Margin="0,0,12,0" ClipToBounds="True">
@@ -147,7 +147,7 @@
                    VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
 
         <!-- dGPU VRAM Row -->
-        <TextBlock Grid.Row="2" Grid.Column="0" Text="VRAM" FontSize="10" FontWeight="SemiBold" Foreground="#475569" VerticalAlignment="Center" />
+        <TextBlock x:Name="LblVram" Grid.Row="2" Grid.Column="0" Text="VRAM" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" />
         <TextBlock Grid.Row="2" Grid.Column="1" x:Name="DGpuVramPctText" Text="--%" FontSize="10.5" FontWeight="Medium" Foreground="#94A3B8"
                    HorizontalAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
         <Border Grid.Row="2" Grid.Column="2" Height="5" CornerRadius="2.5" Background="#1E2534" VerticalAlignment="Center" Margin="0,0,12,0" ClipToBounds="True">
@@ -157,7 +157,7 @@
                    VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
 
         <!-- iGPU Util Row -->
-        <TextBlock Grid.Row="4" Grid.Column="0" Text="iGPU" FontSize="11" FontWeight="SemiBold" Foreground="#64748B" VerticalAlignment="Center" />
+        <TextBlock x:Name="LblIGpu" Grid.Row="4" Grid.Column="0" Text="iGPU" FontSize="11" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" />
         <TextBlock Grid.Row="4" Grid.Column="1" x:Name="IGpuPctText" Text="--%" FontSize="11.5" FontWeight="SemiBold" Foreground="#F1F5F9"
                    HorizontalAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
         <Border Grid.Row="4" Grid.Column="2" Height="7" CornerRadius="3.5" Background="#1E2534" VerticalAlignment="Center" Margin="0,0,12,0" ClipToBounds="True">
@@ -167,7 +167,7 @@
                    VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
 
         <!-- iGPU RAM Row -->
-        <TextBlock Grid.Row="6" Grid.Column="0" Text="RAM" FontSize="10" FontWeight="SemiBold" Foreground="#475569" VerticalAlignment="Center" />
+        <TextBlock x:Name="LblRam" Grid.Row="6" Grid.Column="0" Text="RAM" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" />
         <TextBlock Grid.Row="6" Grid.Column="1" x:Name="IGpuVramPctText" Text="--%" FontSize="10.5" FontWeight="Medium" Foreground="#94A3B8"
                    HorizontalAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
         <Border Grid.Row="6" Grid.Column="2" Height="5" CornerRadius="2.5" Background="#1E2534" VerticalAlignment="Center" Margin="0,0,12,0" ClipToBounds="True">

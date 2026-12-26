@@ -268,12 +268,31 @@ public partial class GpuOverlayWindow : Window
     private void ApplyOpacity(double alpha)
     {
         alpha = Math.Clamp(alpha, 0.0, 0.98);
-        if (alpha <= 0.05)
+        var isTransparent = alpha <= 0.05;
+        if (isTransparent)
         {
             RootCard.Background = Brushes.Transparent;
             RootCard.BorderBrush = Brushes.Transparent;
             MeterDivider.Opacity = 0.0;
             TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
+            ContentStack.Effect = new DropShadowEffect
+            {
+                BlurRadius = 6,
+                Color = Color.Parse("#F2000000"),
+                OffsetX = 0,
+                OffsetY = 1,
+                Opacity = 1.0,
+            };
+            var brightLabel = Brush.Parse("#E2E8F0");
+            LblDGpu.Foreground = brightLabel;
+            LblVram.Foreground = brightLabel;
+            LblIGpu.Foreground = brightLabel;
+            LblRam.Foreground = brightLabel;
+            DGpuVramPctText.Foreground = TextPrimary;
+            IGpuVramPctText.Foreground = TextPrimary;
+            DGpuVramMetaText.Foreground = brightLabel;
+            IGpuVramMetaText.Foreground = brightLabel;
+            IGpuMetaText.Foreground = brightLabel;
         }
         else
         {
@@ -281,6 +300,17 @@ public partial class GpuOverlayWindow : Window
             RootCard.Background = new SolidColorBrush(Color.FromArgb(aByte, 0x11, 0x13, 0x1A));
             RootCard.BorderBrush = Brush.Parse("#33FFFFFF");
             MeterDivider.Opacity = 1.0;
+            ContentStack.Effect = null;
+            var mutedLabel = Brush.Parse("#94A3B8");
+            LblDGpu.Foreground = mutedLabel;
+            LblVram.Foreground = mutedLabel;
+            LblIGpu.Foreground = mutedLabel;
+            LblRam.Foreground = mutedLabel;
+            DGpuVramPctText.Foreground = TextMuted;
+            IGpuVramPctText.Foreground = TextMuted;
+            DGpuVramMetaText.Foreground = Dim;
+            IGpuVramMetaText.Foreground = Dim;
+            IGpuMetaText.Foreground = Dim;
             TransparencyLevelHint =
             [
                 WindowTransparencyLevel.AcrylicBlur,
