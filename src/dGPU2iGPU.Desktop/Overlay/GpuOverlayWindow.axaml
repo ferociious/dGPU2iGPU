@@ -77,14 +77,16 @@
         <MenuItem x:Name="MenuResizable" Header="Resize Window" Click="OnToggleResizableClick" />
         <MenuItem Header="Reset Size (Auto)" Click="OnResetSizeClick" />
         <Separator />
-        <MenuItem StaysOpenOnClick="True">
+        <MenuItem StaysOpenOnClick="True" Padding="8,4">
           <MenuItem.Header>
-            <StackPanel Spacing="4" MinWidth="170">
+            <StackPanel Spacing="0" MinWidth="170">
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Grid.Column="0" Text="Background Opacity" FontSize="12" />
                 <TextBlock Grid.Column="1" x:Name="LblOpacityPct" Text="85%" FontSize="11.5" Foreground="#94A3B8" FontFamily="Cascadia Mono, Consolas" />
               </Grid>
-              <Slider x:Name="SldOpacity" Minimum="0" Maximum="95" Value="85" ValueChanged="OnOpacitySliderChanged" />
+              <Slider x:Name="SldOpacity" Minimum="0" Maximum="95" Value="85"
+                      MinHeight="18" Height="20" Padding="0" Margin="0,-2,0,-4"
+                      ValueChanged="OnOpacitySliderChanged" />
             </StackPanel>
           </MenuItem.Header>
         </MenuItem>
