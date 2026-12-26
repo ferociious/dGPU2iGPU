@@ -86,31 +86,107 @@ public partial class GpuOverlayWindow : Window
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
-    private void ApplyWin11RoundedCorners()
+    private void ApplyPlatformWindowHints()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var handle = TryGetPlatformHandle();
         if (handle is null || handle.Handle == IntPtr.Zero) return;
-        var pref = DwmwcpRound;
-        _ = DwmSetWindowAttribute(handle.Handle, DwmwaWindowCornerPreference, ref pref, sizeof(int));
-        ApplyClickThroughStyle(handle.Handle, _clickThrough);
+
+        if (OperatingSystem.IsWindows())
+        {
+            var pref = DwmwcpRound;
+            _ = DwmSetWindowAttribute(handle.Handle, DwmwaWindowCornerPreference, ref pref, sizeof(int));
+            ApplyWindowsExStyle(handle.Handle, _clickThrough);
+        }
+        else if (OperatingSystem.IsLinux())
+        {
+            ApplyLinuxSkipSwitcher(handle.Handle);
+        }
     }
 
     private const int GwlExStyle = -20;
     private const int WsExLayered = 0x80000;
     private const int WsExTransparent = 0x20;
+    private const int WsExToolWindow = 0x80;
+    private const int WsExAppWindow = 0x40000;
 
     [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
     [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
 
-    private static void ApplyClickThroughStyle(IntPtr hwnd, bool enable)
+    private static void ApplyWindowsExStyle(IntPtr hwnd, bool clickThrough)
     {
         var style = GetWindowLong(hwnd, GwlExStyle);
-        if (enable)
+        style = (style | WsExToolWindow) & ~WsExAppWindow;
+        if (clickThrough)
             style |= WsExLayered | WsExTransparent;
         else
             style &= ~WsExTransparent;
         _ = SetWindowLong(hwnd, GwlExStyle, style);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct XClientMessageEvent
+    {
+        public int Type;
+        public ulong Serial;
+        public int SendEvent;
+        public IntPtr Display;
+        public IntPtr Window;
+        public IntPtr MessageType;
+        public int Format;
+        public IntPtr Data0;
+        public IntPtr Data1;
+        public IntPtr Data2;
+        public IntPtr Data3;
+        public IntPtr Data4;
+        // Pad to 192 bytes (sizeof(XEvent) on x64)
+        private long _pad0, _pad1, _pad2, _pad3, _pad4, _pad5, _pad6, _pad7, _pad8, _pad9, _pad10, _pad11, _pad12;
+    }
+
+    [DllImport("libX11.so.6")] private static extern IntPtr XOpenDisplay(IntPtr display);
+    [DllImport("libX11.so.6")] private static extern int XCloseDisplay(IntPtr display);
+    [DllImport("libX11.so.6")] private static extern IntPtr XDefaultRootWindow(IntPtr display);
+    [DllImport("libX11.so.6")] private static extern IntPtr XInternAtom(IntPtr display, string atomName, bool onlyIfExists);
+    [DllImport("libX11.so.6")] private static extern int XSendEvent(IntPtr display, IntPtr w, bool propagate, long eventMask, ref XClientMessageEvent eventSend);
+    [DllImport("libX11.so.6")] private static extern int XFlush(IntPtr display);
+
+    private static void ApplyLinuxSkipSwitcher(IntPtr xid)
+    {
+        try
+        {
+            var dpy = XOpenDisplay(IntPtr.Zero);
+            if (dpy == IntPtr.Zero) return;
+            try
+            {
+                var wmState = XInternAtom(dpy, "_NET_WM_STATE", false);
+                var skipTaskbar = XInternAtom(dpy, "_NET_WM_STATE_SKIP_TASKBAR", false);
+                var skipPager = XInternAtom(dpy, "_NET_WM_STATE_SKIP_PAGER", false);
+                var root = XDefaultRootWindow(dpy);
+
+                var ev = new XClientMessageEvent
+                {
+                    Type = 33, // ClientMessage
+                    SendEvent = 1,
+                    Display = dpy,
+                    Window = xid,
+                    MessageType = wmState,
+                    Format = 32,
+                    Data0 = (IntPtr)1, // _NET_WM_STATE_ADD
+                    Data1 = skipTaskbar,
+                    Data2 = skipPager,
+                    Data3 = (IntPtr)1, // normal application source
+                };
+
+                // SubstructureRedirectMask | SubstructureNotifyMask
+                const long mask = 0x00100000L | 0x00080000L;
+                _ = XSendEvent(dpy, root, false, mask, ref ev);
+                _ = XFlush(dpy);
+            }
+            finally
+            {
+                _ = XCloseDisplay(dpy);
+            }
+        }
+        catch { }
     }
 
     public bool IsClickThrough => _clickThrough;
@@ -124,14 +200,14 @@ public partial class GpuOverlayWindow : Window
         {
             var handle = TryGetPlatformHandle();
             if (handle is not null && handle.Handle != IntPtr.Zero)
-                ApplyClickThroughStyle(handle.Handle, enable);
+                ApplyWindowsExStyle(handle.Handle, enable);
         }
         UpdateMenuLabels();
     }
 
     private void OnWindowOpened(object? sender, EventArgs e)
     {
-        ApplyWin11RoundedCorners();
+        ApplyPlatformWindowHints();
         if (_state.X.HasValue && _state.Y.HasValue)
         {
             Position = new PixelPoint(_state.X.Value, _state.Y.Value);
