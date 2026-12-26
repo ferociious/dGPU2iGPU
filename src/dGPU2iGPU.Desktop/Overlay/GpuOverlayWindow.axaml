@@ -77,10 +77,17 @@
         <MenuItem x:Name="MenuResizable" Header="Resize Window" Click="OnToggleResizableClick" />
         <MenuItem Header="Reset Size (Auto)" Click="OnResetSizeClick" />
         <Separator />
-        <MenuItem Header="Transparent (0%)" Click="OnOpacityTransparentClick" />
-        <MenuItem Header="Glass Clear (65%)" Click="OnOpacityClearClick" />
-        <MenuItem Header="Glass Frosted (85%)" Click="OnOpacityFrostedClick" />
-        <MenuItem Header="Glass Solid (95%)" Click="OnOpacitySolidClick" />
+        <MenuItem StaysOpenOnClick="True">
+          <MenuItem.Header>
+            <StackPanel Spacing="4" MinWidth="170">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="Background Opacity" FontSize="12" />
+                <TextBlock Grid.Column="1" x:Name="LblOpacityPct" Text="85%" FontSize="11.5" Foreground="#94A3B8" FontFamily="Cascadia Mono, Consolas" />
+              </Grid>
+              <Slider x:Name="SldOpacity" Minimum="0" Maximum="95" Value="85" ValueChanged="OnOpacitySliderChanged" />
+            </StackPanel>
+          </MenuItem.Header>
+        </MenuItem>
         <Separator />
         <MenuItem Header="Toggle Pending Queue" Click="OnToggleQueueClick" />
         <MenuItem Header="Reload Config" Click="OnReloadConfigClick" />

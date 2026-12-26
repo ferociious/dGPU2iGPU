@@ -284,16 +284,45 @@ public partial class GpuOverlayWindow : Window
         _state.Save();
     }
 
-    private void ApplyOpacity(double alpha)
+    private bool _syncingOpacity;
+
+    private void ApplyOpacity(double alpha, bool save = true)
     {
-        alpha = Math.Clamp(alpha, 0.0, 0.98);
+        alpha = Math.Clamp(alpha, 0.0, 0.95);
+        var pct = (int)Math.Round(alpha * 100);
+        _syncingOpacity = true;
+        SldOpacity.Value = pct;
+        LblOpacityPct.Text = $"{pct}%";
+        _syncingOpacity = false;
+
         var isTransparent = alpha <= 0.05;
+        var needsShadow = alpha <= 0.30;
+
         if (isTransparent)
         {
             RootCard.Background = Brushes.Transparent;
             RootCard.BorderBrush = Brushes.Transparent;
             MeterDivider.IsVisible = false;
             TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
+        }
+        else
+        {
+            var aByte = (byte)Math.Round(alpha * 255);
+            var borderAlpha = (byte)Math.Round(Math.Clamp(alpha * 0.25, 0, 0.25) * 255);
+            RootCard.Background = new SolidColorBrush(Color.FromArgb(aByte, 0x11, 0x13, 0x1A));
+            RootCard.BorderBrush = new SolidColorBrush(Color.FromArgb(borderAlpha, 0xFF, 0xFF, 0xFF));
+            MeterDivider.IsVisible = !_compact && !(_resizable && SizeToContent == SizeToContent.Manual && Bounds.Height < 105);
+            TransparencyLevelHint =
+            [
+                WindowTransparencyLevel.AcrylicBlur,
+                WindowTransparencyLevel.Mica,
+                WindowTransparencyLevel.Blur,
+                WindowTransparencyLevel.Transparent,
+            ];
+        }
+
+        if (needsShadow)
+        {
             ContentStack.Effect = new DropShadowEffect
             {
                 BlurRadius = 6,
@@ -315,10 +344,6 @@ public partial class GpuOverlayWindow : Window
         }
         else
         {
-            var aByte = (byte)Math.Round(alpha * 255);
-            RootCard.Background = new SolidColorBrush(Color.FromArgb(aByte, 0x11, 0x13, 0x1A));
-            RootCard.BorderBrush = Brush.Parse("#33FFFFFF");
-            MeterDivider.IsVisible = !_compact;
             ContentStack.Effect = null;
             var mutedLabel = Brush.Parse("#94A3B8");
             LblDGpu.Foreground = mutedLabel;
@@ -330,17 +355,13 @@ public partial class GpuOverlayWindow : Window
             DGpuVramMetaText.Foreground = Dim;
             IGpuVramMetaText.Foreground = Dim;
             IGpuMetaText.Foreground = Dim;
-            TransparencyLevelHint =
-            [
-                WindowTransparencyLevel.AcrylicBlur,
-                WindowTransparencyLevel.Mica,
-                WindowTransparencyLevel.Blur,
-                WindowTransparencyLevel.Transparent,
-            ];
         }
 
-        _state.Opacity = alpha;
-        _state.Save();
+        if (save)
+        {
+            _state.Opacity = alpha;
+            _state.Save();
+        }
     }
 
     private void OnSnapshot(GpuTelemetrySnapshot snap)
@@ -652,10 +673,11 @@ public partial class GpuOverlayWindow : Window
         HiddenByUser?.Invoke();
     }
 
-    private void OnOpacityTransparentClick(object? sender, RoutedEventArgs e) => ApplyOpacity(0.0);
-    private void OnOpacityClearClick(object? sender, RoutedEventArgs e) => ApplyOpacity(0.65);
-    private void OnOpacityFrostedClick(object? sender, RoutedEventArgs e) => ApplyOpacity(0.85);
-    private void OnOpacitySolidClick(object? sender, RoutedEventArgs e) => ApplyOpacity(0.95);
+    private void OnOpacitySliderChanged(object? sender, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+    {
+        if (_syncingOpacity || !IsLoaded) return;
+        ApplyOpacity(e.NewValue / 100.0);
+    }
 
     private void ApplyResizableMode(bool restoreSize = false)
     {
