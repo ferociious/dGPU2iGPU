@@ -96,6 +96,13 @@ public partial class GpuOverlayWindow : Window
         _service.SnapshotUpdated += OnSnapshot;
         Opened += OnWindowOpened;
         SizeChanged += OnOverlaySizeChanged;
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == WindowStateProperty && WindowState == WindowState.Minimized && !_hiddenByFullscreen)
+            {
+                WindowState = WindowState.Normal;
+            }
+        };
 
         _pixelShiftTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(3) };
         _pixelShiftTimer.Tick += (_, _) => StepPixelShift();
@@ -200,9 +207,13 @@ public partial class GpuOverlayWindow : Window
                 var wmState = XInternAtom(dpy, "_NET_WM_STATE", false);
                 var skipTaskbar = XInternAtom(dpy, "_NET_WM_STATE_SKIP_TASKBAR", false);
                 var skipPager = XInternAtom(dpy, "_NET_WM_STATE_SKIP_PAGER", false);
+                var sticky = XInternAtom(dpy, "_NET_WM_STATE_STICKY", false);
+                var above = XInternAtom(dpy, "_NET_WM_STATE_ABOVE", false);
                 var root = XDefaultRootWindow(dpy);
 
-                var ev = new XClientMessageEvent
+                const long mask = 0x00100000L | 0x00080000L; // SubstructureRedirectMask | SubstructureNotifyMask
+
+                var ev1 = new XClientMessageEvent
                 {
                     Type = 33, // ClientMessage
                     SendEvent = 1,
@@ -213,12 +224,24 @@ public partial class GpuOverlayWindow : Window
                     Data0 = (IntPtr)1, // _NET_WM_STATE_ADD
                     Data1 = skipTaskbar,
                     Data2 = skipPager,
-                    Data3 = (IntPtr)1, // normal application source
+                    Data3 = (IntPtr)1,
                 };
+                _ = XSendEvent(dpy, root, false, mask, ref ev1);
 
-                // SubstructureRedirectMask | SubstructureNotifyMask
-                const long mask = 0x00100000L | 0x00080000L;
-                _ = XSendEvent(dpy, root, false, mask, ref ev);
+                var ev2 = new XClientMessageEvent
+                {
+                    Type = 33,
+                    SendEvent = 1,
+                    Display = dpy,
+                    Window = xid,
+                    MessageType = wmState,
+                    Format = 32,
+                    Data0 = (IntPtr)1, // _NET_WM_STATE_ADD
+                    Data1 = sticky,
+                    Data2 = above,
+                    Data3 = (IntPtr)1,
+                };
+                _ = XSendEvent(dpy, root, false, mask, ref ev2);
                 _ = XFlush(dpy);
             }
             finally
