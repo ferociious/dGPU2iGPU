@@ -105,6 +105,9 @@ public sealed class OverlayState
 {
     [JsonPropertyName("x")] public int? X { get; set; }
     [JsonPropertyName("y")] public int? Y { get; set; }
+    [JsonPropertyName("width")] public double? Width { get; set; }
+    [JsonPropertyName("height")] public double? Height { get; set; }
+    [JsonPropertyName("resizable")] public bool Resizable { get; set; }
     [JsonPropertyName("opacity")] public double? Opacity { get; set; }
     [JsonPropertyName("locked")] public bool Locked { get; set; }
     [JsonPropertyName("compact")] public bool Compact { get; set; }

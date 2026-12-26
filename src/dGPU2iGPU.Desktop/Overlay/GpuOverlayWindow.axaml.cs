@@ -18,7 +18,7 @@ public partial class GpuOverlayWindow : Window
     private const string PlayPathData = "M 3.2,2.2 L 9.5,6 L 3.2,9.8 Z";
     private const string ChevDownData = "M 2.5,4.3 L 6,7.8 L 9.5,4.3";
     private const string ChevUpData = "M 2.5,7.8 L 6,4.3 L 9.5,7.8";
-    private const double BarMaxWidth = 132.0;
+    private double GetBarMaxWidth() => Math.Max(48.0, DGpuTrack.Bounds.Width > 10 ? DGpuTrack.Bounds.Width : 132.0);
 
     private static readonly IBrush Emerald = Brush.Parse("#34D399");
     private static readonly IBrush Sky = Brush.Parse("#38BDF8");
@@ -38,7 +38,11 @@ public partial class GpuOverlayWindow : Window
     private bool _clickThrough;
     private bool _pixelShift;
     private bool _idleDim;
-    private double _scale = 1.0;
+    private bool _resizable;
+    private bool _resizing;
+    private PixelPoint _resizeStartScreen;
+    private double _resizeStartW;
+    private double _resizeStartH;
     private bool _isHovered;
     private bool _isIdle = true;
     private bool _hiddenByFullscreen;
@@ -80,14 +84,15 @@ public partial class GpuOverlayWindow : Window
         _clickThrough = _state.ClickThrough;
         _pixelShift = _state.PixelShift;
         _idleDim = _state.IdleDim;
-        _scale = _state.Scale is >= 0.7 and <= 1.5 ? _state.Scale : 1.0;
+        _resizable = _state.Resizable;
         ApplyCompactMode();
-        ApplyScale(_scale, save: false);
+        ApplyResizableMode(restoreSize: true);
         UpdateMenuLabels();
 
         ApplyOpacity(_state.Opacity ?? 0.85);
         _service.SnapshotUpdated += OnSnapshot;
         Opened += OnWindowOpened;
+        SizeChanged += OnOverlaySizeChanged;
 
         _pixelShiftTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(3) };
         _pixelShiftTimer.Tick += (_, _) => StepPixelShift();
@@ -108,6 +113,7 @@ public partial class GpuOverlayWindow : Window
         MenuClickThrough.Header = _clickThrough ? "✓ Click-Through Mode" : "Click-Through Mode";
         MenuPixelShift.Header = _pixelShift ? "✓ OLED Pixel Shift" : "OLED Pixel Shift";
         MenuIdleDim.Header = _idleDim ? "✓ Idle Auto-Dim" : "Idle Auto-Dim";
+        MenuResizable.Header = _resizable ? "✓ Resize Window" : "Resize Window";
     }
 
     private const int DwmwaWindowCornerPreference = 33;
@@ -371,7 +377,8 @@ public partial class GpuOverlayWindow : Window
             var dCol = snap.IsPaused ? Rose : (snap.DGpuUtil >= 85 ? Amber : (snap.DGpuUtil >= 40 ? Sky : Emerald));
             DGpuPctText.Text = $"{snap.DGpuUtil}%";
             DGpuPctText.Foreground = snap.IsPaused ? Rose : (snap.DGpuUtil >= 85 ? Amber : TextPrimary);
-            DGpuBarFill.Width = BarMaxWidth * Math.Clamp(snap.DGpuUtil, 0, 100) / 100.0;
+            var barMax = GetBarMaxWidth();
+            DGpuBarFill.Width = barMax * Math.Clamp(snap.DGpuUtil, 0, 100) / 100.0;
             DGpuBarFill.Background = dCol;
             UpdateSparkline(snap.DGpuUtil);
             ToolTip.SetTip(DGpuVramTrack, snap.TopVramTooltip);
@@ -392,7 +399,7 @@ public partial class GpuOverlayWindow : Window
                 var dvPct = (int)Math.Round(Math.Clamp(snap.VramUsedGb / snap.VramTotalGb, 0, 1) * 100);
                 var dvCol = snap.IsPaused ? Rose : (dvPct >= 85 ? Amber : (dvPct >= 40 ? Sky : Emerald));
                 DGpuVramPctText.Text = $"{dvPct}%";
-                DGpuVramBarFill.Width = BarMaxWidth * dvPct / 100.0;
+                DGpuVramBarFill.Width = barMax * dvPct / 100.0;
                 DGpuVramBarFill.Background = dvCol;
                 DGpuVramMetaText.Text = $"{snap.VramUsedGb:0.0}/{snap.VramTotalGb:0}G";
             }
@@ -408,7 +415,7 @@ public partial class GpuOverlayWindow : Window
                 var iu = snap.IGpuUtil.Value;
                 var iCol = iu >= 85 ? Amber : (iu >= 40 ? Sky : Emerald);
                 IGpuPctText.Text = $"{iu}%";
-                IGpuBarFill.Width = BarMaxWidth * Math.Clamp(iu, 0, 100) / 100.0;
+                IGpuBarFill.Width = barMax * Math.Clamp(iu, 0, 100) / 100.0;
                 IGpuBarFill.Background = iCol;
             }
             else
@@ -424,7 +431,7 @@ public partial class GpuOverlayWindow : Window
                 var ivPct = (int)Math.Round(Math.Clamp(snap.IGpuVramUsedGb / snap.IGpuVramTotalGb, 0, 1) * 100);
                 var ivCol = ivPct >= 85 ? Amber : (ivPct >= 40 ? Sky : Emerald);
                 IGpuVramPctText.Text = $"{ivPct}%";
-                IGpuVramBarFill.Width = BarMaxWidth * ivPct / 100.0;
+                IGpuVramBarFill.Width = barMax * ivPct / 100.0;
                 IGpuVramBarFill.Background = ivCol;
                 IGpuVramMetaText.Text = $"{snap.IGpuVramUsedGb:0.0}/{snap.IGpuVramTotalGb:0.0}G";
             }
@@ -650,19 +657,128 @@ public partial class GpuOverlayWindow : Window
     private void OnOpacityFrostedClick(object? sender, RoutedEventArgs e) => ApplyOpacity(0.85);
     private void OnOpacitySolidClick(object? sender, RoutedEventArgs e) => ApplyOpacity(0.95);
 
-    private void OnScaleSmallClick(object? sender, RoutedEventArgs e) => ApplyScale(0.85);
-    private void OnScaleDefaultClick(object? sender, RoutedEventArgs e) => ApplyScale(1.0);
-    private void OnScaleLargeClick(object? sender, RoutedEventArgs e) => ApplyScale(1.2);
-
-    private void ApplyScale(double scale, bool save = true)
+    private void ApplyResizableMode(bool restoreSize = false)
     {
-        _scale = Math.Clamp(scale, 0.7, 1.5);
-        ScaleHost.LayoutTransform = new ScaleTransform(_scale, _scale);
-        if (save)
+        CanResize = _resizable;
+        ResizeGrip.IsVisible = _resizable;
+        if (_state.Width is >= 220 && _state.Height is >= 48)
         {
-            _state.Scale = _scale;
-            _state.Save();
+            if (restoreSize)
+            {
+                SizeToContent = SizeToContent.Manual;
+                Width = _state.Width.Value;
+                Height = _state.Height.Value;
+            }
         }
+        else if (_resizable && SizeToContent == SizeToContent.WidthAndHeight && Bounds.Width >= 220 && Bounds.Height >= 48)
+        {
+            Width = Bounds.Width;
+            Height = Bounds.Height;
+            SizeToContent = SizeToContent.Manual;
+        }
+    }
+
+    private void OnToggleResizableClick(object? sender, RoutedEventArgs e)
+    {
+        _resizable = !_resizable;
+        _state.Resizable = _resizable;
+        if (!_resizable && SizeToContent == SizeToContent.Manual)
+        {
+            _state.Width = Bounds.Width;
+            _state.Height = Bounds.Height;
+        }
+        _state.Save();
+        ApplyResizableMode(restoreSize: false);
+        UpdateMenuLabels();
+    }
+
+    private void OnResetSizeClick(object? sender, RoutedEventArgs e)
+    {
+        _state.Width = null;
+        _state.Height = null;
+        _state.Save();
+        Width = double.NaN;
+        Height = double.NaN;
+        SizeToContent = SizeToContent.WidthAndHeight;
+        ApplyResponsiveLayout(360, 160);
+    }
+
+    private void OnOverlaySizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        ApplyResponsiveLayout(e.NewSize.Width, e.NewSize.Height);
+        if (_lastSnapshot is not null)
+        {
+            var barMax = GetBarMaxWidth();
+            DGpuBarFill.Width = barMax * Math.Clamp(_lastSnapshot.DGpuUtil, 0, 100) / 100.0;
+            if (_lastSnapshot.VramTotalGb > 0)
+            {
+                var dvPct = (int)Math.Round(Math.Clamp(_lastSnapshot.VramUsedGb / _lastSnapshot.VramTotalGb, 0, 1) * 100);
+                DGpuVramBarFill.Width = barMax * dvPct / 100.0;
+            }
+            if (_lastSnapshot.IGpuUtil.HasValue)
+            {
+                IGpuBarFill.Width = barMax * Math.Clamp(_lastSnapshot.IGpuUtil.Value, 0, 100) / 100.0;
+            }
+            if (_lastSnapshot.IGpuVramTotalGb > 0)
+            {
+                var ivPct = (int)Math.Round(Math.Clamp(_lastSnapshot.IGpuVramUsedGb / _lastSnapshot.IGpuVramTotalGb, 0, 1) * 100);
+                IGpuVramBarFill.Width = barMax * ivPct / 100.0;
+            }
+            UpdateSparkline(_lastSnapshot.DGpuUtil, append: false);
+        }
+    }
+
+    private void ApplyResponsiveLayout(double width, double height)
+    {
+        var shortStrip = SizeToContent == SizeToContent.Manual && height < 115;
+        var hideMeters = _compact || shortStrip;
+        MeterDivider.IsVisible = !hideMeters;
+        MeterGrid.IsVisible = !hideMeters;
+
+        var narrow = width < 300;
+        DGpuMetaText.IsVisible = !narrow;
+        DGpuVramMetaText.IsVisible = !narrow;
+        IGpuMetaText.IsVisible = !narrow;
+        IGpuVramMetaText.IsVisible = !narrow;
+        RootCard.Padding = narrow ? new Thickness(11, 9) : new Thickness(16, 13);
+    }
+
+    private void OnResizeGripPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!_resizable || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        e.Handled = true;
+        _resizing = true;
+        if (SizeToContent != SizeToContent.Manual)
+        {
+            Width = Bounds.Width;
+            Height = Bounds.Height;
+            SizeToContent = SizeToContent.Manual;
+        }
+        _resizeStartScreen = this.PointToScreen(e.GetPosition(this));
+        _resizeStartW = Bounds.Width;
+        _resizeStartH = Bounds.Height;
+        e.Pointer.Capture(ResizeGrip);
+    }
+
+    private void OnResizeGripMoved(object? sender, PointerEventArgs e)
+    {
+        if (!_resizing) return;
+        e.Handled = true;
+        var cur = this.PointToScreen(e.GetPosition(this));
+        var scale = Screens.Primary?.Scaling ?? 1.0;
+        Width = Math.Max(MinWidth, _resizeStartW + (cur.X - _resizeStartScreen.X) / scale);
+        Height = Math.Max(MinHeight, _resizeStartH + (cur.Y - _resizeStartScreen.Y) / scale);
+    }
+
+    private void OnResizeGripReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (!_resizing) return;
+        e.Handled = true;
+        _resizing = false;
+        e.Pointer.Capture(null);
+        _state.Width = Width;
+        _state.Height = Height;
+        _state.Save();
     }
 
     public void SetActiveGpuMode(GpuMode mode)
@@ -742,17 +858,21 @@ public partial class GpuOverlayWindow : Window
         catch { }
     }
 
-    private void UpdateSparkline(int utilPct)
+    private void UpdateSparkline(int utilPct, bool append = true)
     {
-        _dGpuHistory.Enqueue(Math.Clamp(utilPct, 0, 100));
-        while (_dGpuHistory.Count > SparklineMaxSamples) _dGpuHistory.Dequeue();
+        if (append)
+        {
+            _dGpuHistory.Enqueue(Math.Clamp(utilPct, 0, 100));
+            while (_dGpuHistory.Count > SparklineMaxSamples) _dGpuHistory.Dequeue();
+        }
 
         var pts = new Points();
         var count = _dGpuHistory.Count;
         if (count >= 2)
         {
-            var step = BarMaxWidth / (SparklineMaxSamples - 1);
-            var startX = BarMaxWidth - (count - 1) * step;
+            var barMax = GetBarMaxWidth();
+            var step = barMax / (SparklineMaxSamples - 1);
+            var startX = barMax - (count - 1) * step;
             var i = 0;
             foreach (var v in _dGpuHistory)
             {

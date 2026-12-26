@@ -3,7 +3,8 @@
         x:Class="dGPU2iGPU.Desktop.Overlay.GpuOverlayWindow"
         Title="GPU Status Overlay"
         SizeToContent="WidthAndHeight"
-        MinWidth="340"
+        MinWidth="220"
+        MinHeight="48"
         SystemDecorations="None"
         Topmost="True"
         ShowInTaskbar="False"
@@ -73,15 +74,13 @@
         <MenuItem x:Name="MenuClickThrough" Header="Click-Through Mode" Click="OnToggleClickThroughClick" />
         <MenuItem x:Name="MenuPixelShift" Header="✓ OLED Pixel Shift" Click="OnTogglePixelShiftClick" />
         <MenuItem x:Name="MenuIdleDim" Header="✓ Idle Auto-Dim" Click="OnToggleIdleDimClick" />
+        <MenuItem x:Name="MenuResizable" Header="Resize Window" Click="OnToggleResizableClick" />
+        <MenuItem Header="Reset Size (Auto)" Click="OnResetSizeClick" />
         <Separator />
         <MenuItem Header="Transparent (0%)" Click="OnOpacityTransparentClick" />
         <MenuItem Header="Glass Clear (65%)" Click="OnOpacityClearClick" />
         <MenuItem Header="Glass Frosted (85%)" Click="OnOpacityFrostedClick" />
         <MenuItem Header="Glass Solid (95%)" Click="OnOpacitySolidClick" />
-        <Separator />
-        <MenuItem Header="Size: Small (85%)" Click="OnScaleSmallClick" />
-        <MenuItem Header="Size: Default (100%)" Click="OnScaleDefaultClick" />
-        <MenuItem Header="Size: Large (120%)" Click="OnScaleLargeClick" />
         <Separator />
         <MenuItem Header="Toggle Pending Queue" Click="OnToggleQueueClick" />
         <MenuItem Header="Reload Config" Click="OnReloadConfigClick" />
@@ -93,6 +92,7 @@
       </ContextMenu>
     </Border.ContextMenu>
 
+    <Grid>
     <StackPanel x:Name="ContentStack" Spacing="10">
       <StackPanel.Transitions>
         <Transitions>
@@ -137,8 +137,9 @@
                    FontSize="13.5"
                    FontWeight="SemiBold"
                    Foreground="#F1F5F9"
+                   TextTrimming="CharacterEllipsis"
                    VerticalAlignment="Center"
-                   Margin="0,0,16,0" />
+                   Margin="0,0,10,0" />
 
         <StackPanel x:Name="ActionButtons" Grid.Column="3" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Opacity="0.2">
           <StackPanel.Transitions>
@@ -180,12 +181,12 @@
       <Border x:Name="MeterDivider" Height="1" Background="#1FFFFFFF" Margin="0,1" />
 
       <!-- Meter Grid (4 bars: dGPU util + VRAM, iGPU util + RAM) -->
-      <Grid x:Name="MeterGrid" ColumnDefinitions="36,38,144,Auto" RowDefinitions="Auto,5,Auto,10,Auto,5,Auto">
+      <Grid x:Name="MeterGrid" ColumnDefinitions="36,38,*,Auto" RowDefinitions="Auto,5,Auto,10,Auto,5,Auto">
         <!-- dGPU Util Row -->
         <TextBlock x:Name="LblDGpu" Grid.Row="0" Grid.Column="0" Text="dGPU" FontSize="11" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" />
         <TextBlock Grid.Row="0" Grid.Column="1" x:Name="DGpuPctText" Text="0%" FontSize="11.5" FontWeight="SemiBold" Foreground="#F1F5F9"
                    HorizontalAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
-        <Grid Grid.Row="0" Grid.Column="2" VerticalAlignment="Center" Margin="0,0,12,0">
+        <Grid x:Name="DGpuTrack" Grid.Row="0" Grid.Column="2" MinWidth="60" VerticalAlignment="Center" Margin="0,0,10,0">
           <Border Height="7" CornerRadius="3.5" Background="#1E2534" ClipToBounds="True">
             <Border x:Name="DGpuBarFill" HorizontalAlignment="Left" Width="0" Height="7" CornerRadius="3.5" Background="#34D399">
               <Border.Transitions><Transitions><DoubleTransition Property="Width" Duration="0:0:0.35" Easing="CubicEaseOut" /></Transitions></Border.Transitions>
@@ -243,6 +244,28 @@
       </StackPanel>
 
     </StackPanel>
+
+    <!-- Bottom-right resize handle (visible when Resize Window is enabled) -->
+    <Border x:Name="ResizeGrip"
+            IsVisible="False"
+            Width="16" Height="16"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom"
+            Margin="0,0,-10,-7"
+            Background="Transparent"
+            Cursor="BottomRightCorner"
+            ToolTip.Tip="Drag to resize overlay"
+            PointerPressed="OnResizeGripPressed"
+            PointerMoved="OnResizeGripMoved"
+            PointerReleased="OnResizeGripReleased">
+      <Path Data="M 4,12 L 12,4 M 8,12 L 12,8"
+            Stroke="#94A3B8"
+            StrokeThickness="1.4"
+            StrokeLineCap="Round"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom" />
+    </Border>
+    </Grid>
   </Border>
   </LayoutTransformControl>
 </Window>
