@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>dGPU2iGPU.Desktop</AssemblyName>
     <RootNamespace>dGPU2iGPU.Desktop</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.2.4</Version>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>

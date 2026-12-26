@@ -26,6 +26,8 @@ public partial class App : Application
     private NativeMenuItem? _overlayMenuItem;
     private NativeMenuItem? _clickThroughMenuItem;
     private NativeMenuItem? _startupMenuItem;
+    private NativeMenuItem? _updateMenuItem;
+    private UpdateInfo? _pendingUpdate;
     private WindowsGlobalHotkey? _hotkey;
     private DispatcherTimer? _pollTimer;
     private DispatcherTimer? _trayClickTimer;
@@ -163,6 +165,9 @@ public partial class App : Application
             _settingsWindow?.RefreshStartupState();
         };
 
+        _updateMenuItem = new NativeMenuItem("Check for Updates");
+        _updateMenuItem.Click += (_, _) => _ = CheckOrInstallUpdateFromTrayAsync(desktop);
+
         var exitItem = new NativeMenuItem("Exit");
         exitItem.Click += (_, _) => desktop.Shutdown();
 
@@ -181,6 +186,7 @@ public partial class App : Application
         }
 
         menu.Items.Add(_startupMenuItem);
+        menu.Items.Add(_updateMenuItem);
         menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(exitItem);
 
@@ -374,6 +380,44 @@ public partial class App : Application
                 }
             }
         }, ct);
+    }
+
+    private async Task CheckOrInstallUpdateFromTrayAsync(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        if (_updateMenuItem is null) return;
+        try
+        {
+            if (_pendingUpdate is { IsUpdateAvailable: true } pending)
+            {
+                _updateMenuItem.Header = $"Updating to v{pending.LatestVersion}...";
+                var installed = await UpdateChecker.DownloadAndInstallAsync(pending, status =>
+                    Dispatcher.UIThread.Post(() => _overlayWindow?.ShowWarning(status, 6000)));
+                if (installed)
+                {
+                    desktop.Shutdown();
+                }
+                return;
+            }
+
+            _updateMenuItem.Header = "Checking for Updates...";
+            var info = await UpdateChecker.CheckForUpdateAsync();
+            if (info.IsUpdateAvailable)
+            {
+                _pendingUpdate = info;
+                _updateMenuItem.Header = $"Install Update v{info.LatestVersion}";
+                _overlayWindow?.ShowWarning($"Update v{info.LatestVersion} available — click tray menu to install", 6000);
+            }
+            else
+            {
+                _updateMenuItem.Header = $"Up to Date (v{info.CurrentVersion})";
+                _overlayWindow?.ShowWarning($"dGPU2iGPU v{info.CurrentVersion} is up to date", 3000);
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.Warn($"Update check failed: {ex.Message}");
+            _updateMenuItem.Header = "Check for Updates";
+        }
     }
 
     private void SyncGpuFromOs()

@@ -487,42 +487,40 @@ public partial class MainWindow : Window
         }
     }
 
+    private UpdateInfo? _pendingUpdate;
+
     private async void OnCheckUpdatesClick(object? sender, RoutedEventArgs e)
     {
         BtnCheckUpdates.IsEnabled = false;
-        BtnCheckUpdates.Content = "Checking...";
         try
         {
-            var current = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "0.1.0";
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd($"dGPU2iGPU/{current}");
-            using var resp = await http.GetAsync("https://api.github.com/repos/ferociious/dGPU2iGPU/releases/latest");
-            if (!resp.IsSuccessStatusCode)
+            if (_pendingUpdate is { IsUpdateAvailable: true } pending)
             {
-                BtnCheckUpdates.Content = $"v{current} (up to date)";
+                var installed = await UpdateChecker.DownloadAndInstallAsync(pending, status =>
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() => BtnCheckUpdates.Content = status));
+                if (installed && Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
+                {
+                    desktop.Shutdown();
+                }
                 return;
             }
 
-            var json = await resp.Content.ReadAsStringAsync();
-            using var doc = System.Text.Json.JsonDocument.Parse(json);
-            var tag = doc.RootElement.TryGetProperty("tag_name", out var t) ? (t.GetString() ?? "").TrimStart('v', 'V') : "";
-            var htmlUrl = doc.RootElement.TryGetProperty("html_url", out var u) ? u.GetString() : "https://github.com/ferociious/dGPU2iGPU/releases";
-
-            if (Version.TryParse(tag, out var latestVer) && Version.TryParse(current, out var curVer) && latestVer > curVer)
+            BtnCheckUpdates.Content = "Checking...";
+            var info = await UpdateChecker.CheckForUpdateAsync();
+            if (info.IsUpdateAvailable)
             {
-                BtnCheckUpdates.Content = $"Update v{tag} available ↗";
-                if (!string.IsNullOrWhiteSpace(htmlUrl))
-                {
-                    Process.Start(new ProcessStartInfo(htmlUrl) { UseShellExecute = true });
-                }
+                _pendingUpdate = info;
+                BtnCheckUpdates.Content = $"Install v{info.LatestVersion} ↓";
+                BtnCheckUpdates.Foreground = Avalonia.Media.Brush.Parse("#34D399");
             }
             else
             {
-                BtnCheckUpdates.Content = $"Up to date (v{current})";
+                BtnCheckUpdates.Content = $"Up to date (v{info.CurrentVersion})";
             }
         }
         catch
         {
+            _pendingUpdate = null;
             BtnCheckUpdates.Content = "Check for updates";
         }
         finally
