@@ -292,7 +292,7 @@ public partial class GpuOverlayWindow : Window
         {
             RootCard.Background = Brushes.Transparent;
             RootCard.BorderBrush = Brushes.Transparent;
-            MeterDivider.Opacity = 0.0;
+            MeterDivider.IsVisible = false;
             TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
             ContentStack.Effect = new DropShadowEffect
             {
@@ -318,7 +318,7 @@ public partial class GpuOverlayWindow : Window
             var aByte = (byte)Math.Round(alpha * 255);
             RootCard.Background = new SolidColorBrush(Color.FromArgb(aByte, 0x11, 0x13, 0x1A));
             RootCard.BorderBrush = Brush.Parse("#33FFFFFF");
-            MeterDivider.Opacity = 1.0;
+            MeterDivider.IsVisible = !_compact;
             ContentStack.Effect = null;
             var mutedLabel = Brush.Parse("#94A3B8");
             LblDGpu.Foreground = mutedLabel;
@@ -736,7 +736,8 @@ public partial class GpuOverlayWindow : Window
         var effectiveHeight = height / scale;
         var shortStrip = SizeToContent == SizeToContent.Manual && effectiveHeight < 105;
         var hideMeters = _compact || shortStrip;
-        MeterDivider.IsVisible = !hideMeters;
+        var isTransparent = (_state.Opacity ?? 0.85) <= 0.05;
+        MeterDivider.IsVisible = !hideMeters && !isTransparent;
         MeterGrid.IsVisible = !hideMeters;
 
         var narrow = width < 210;
