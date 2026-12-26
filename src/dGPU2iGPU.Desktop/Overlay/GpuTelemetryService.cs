@@ -219,9 +219,14 @@ public sealed class GpuTelemetryService : IDisposable
 
             var topVramLines = apps
                 .Where(a => a.MemMb > 0)
+                .Select(a => (Name: CleanProcessDisplayName(a.Name), a.MemMb))
+                .GroupBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(g => (Name: g.Key, MemMb: g.Sum(x => x.MemMb)))
                 .OrderByDescending(a => a.MemMb)
                 .Take(5)
-                .Select(a => $"{a.Name} · {a.MemMb / 1024.0:0.0}G");
+                .Select(a => a.MemMb >= 1024
+                    ? $"{a.Name} · {a.MemMb / 1024.0:0.0}G"
+                    : $"{a.Name} · {a.MemMb:0}M");
             var topVramTooltip = string.Join("\n", topVramLines);
             if (string.IsNullOrEmpty(topVramTooltip)) topVramTooltip = "No active GPU processes";
 
@@ -240,6 +245,19 @@ public sealed class GpuTelemetryService : IDisposable
                 break;
             }
         }
+    }
+
+    private static string CleanProcessDisplayName(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return "unknown";
+        var s = raw.Trim();
+        // Strip CLI flags/arguments (Linux nvidia-smi includes full cmdline).
+        var spaceIdx = s.IndexOf(' ');
+        if (spaceIdx > 0) s = s[..spaceIdx];
+        var slashIdx = s.LastIndexOfAny(['/', '\\']);
+        if (slashIdx >= 0 && slashIdx < s.Length - 1) s = s[(slashIdx + 1)..];
+        if (s.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) s = s[..^4];
+        return s.Length > 28 ? s[..28] + "…" : s;
     }
 
     private static (string Label, string ColorKey) ClassifyWorkload(
