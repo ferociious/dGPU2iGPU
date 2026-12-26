@@ -238,8 +238,8 @@
         <TextBlock Grid.Row="4" Grid.Column="3" x:Name="IGpuMetaText" Text="Radeon" FontSize="11" Foreground="#64748B"
                    VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
 
-        <!-- iGPU iVRAM Row -->
-        <TextBlock x:Name="LblIGpuVram" Grid.Row="6" Grid.Column="0" Text="iVRAM" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" />
+        <!-- iGPU iMEM Row -->
+        <TextBlock x:Name="LblIGpuVram" Grid.Row="6" Grid.Column="0" Text="iMEM" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" />
         <TextBlock Grid.Row="6" Grid.Column="1" x:Name="IGpuVramPctText" Text="--%" FontSize="10.5" FontWeight="Medium" Foreground="#94A3B8"
                    HorizontalAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
         <Grid Grid.Row="6" Grid.Column="2" VerticalAlignment="Center" Margin="0,0,10,0">
