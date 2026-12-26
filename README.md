@@ -8,21 +8,22 @@ Switch your desktop between your **discrete GPU (dGPU)** and **integrated GPU (i
 
 ## Features
 
-- **One-hotkey toggle (`Ctrl+Shift+G`)** — Switches both the OS display output (`DisplaySwitch` on Windows) and your monitor or TV's HDMI/DisplayPort input.
+- **One-hotkey & quick switching (`Ctrl+Shift+G` / tray triple-click / overlay `dG`/`iG` badge)** — Switches both the OS display output (`DisplaySwitch` on Windows, `kscreen-doctor` on KDE/Wayland, `xrandr` on X11) and your monitor or TV's HDMI/DisplayPort input. Includes `--toggle` CLI IPC and a one-click **Register KDE Global Shortcut** button on Linux.
 - **Live monochrome system tray (`dG` / `iG`)** — Always shows which GPU is driving your desktop using live OS display detection (`EnumDisplayDevices` on Windows, `/sys/class/drm` on Linux).
 - **Monitors & OLED TVs supported:**
   - **Monitors (DDC/CI):** `HDMI1–4`, `DP1–2`, `USB-C` via Windows `dxva2.dll` or Linux `ddcutil` *(beta — feedback welcome)*.
   - **LG webOS TVs (C1/C2/C3/C4/C5):** Non-rooted LAN switching over SSAP WebSocket (`wss://:3001` / `ws://:3000`) with built-in SSDP **Find TV** and one-click **Pair TV**.
   - **Samsung Tizen TVs & Odyssey OLED Smart Monitors:** Local WebSocket (`wss://:8002`) pairing + `KEY_HDMI1`–`KEY_HDMI4`.
   - **Sony Bravia TVs (A90K, etc.):** Local HTTP JSON-RPC (`/sony/avContent` with Pre-Shared Key).
-- **Game Auto-Switcher:** Auto-switches to your dGPU when a watched game launches and reverts to your iGPU when you exit. Includes a one-click **Scan Games** (Steam & Epic Games) + **Add `.exe`...** picker.
-- **Native GPU Status Overlay *(Windows 11)*:** Built-in, always-on-top frosted Acrylic glass pill with zero external dependencies:
-  - Live **dGPU** (`nvidia-smi`: utilization, VRAM, watts) and **iGPU** (AMD Radeon via Windows GPU Engine counters) rounded bars.
-  - **Active workload title** — automatically detects which process is actively using the GPU (via per-PID utilization counters) and maps it through optional `workloads` rules.
-  - **Real Pause / Resume** — suspends/resumes active GPU compute processes (`NtSuspendProcess` / `NtResumeProcess`) while holding VRAM warm, and writes `~/.local/state/gpu-pause.flag` for optional script integration.
-  - **Collapsible Pending Queue drawer** — monitors optional user-configured sources in `sources.json` (`http_json`, `http_health`, `ssh_sqlite`) with drag & `↑`/`↓` reordering persisted across restarts.
-  - **Single tray icon** — toggle visibility directly from the `dG` / `iG` tray menu or Settings (**GPU STATUS OVERLAY**).
-- **Portable & private:** Zero telemetry, no account required. Settings are stored locally in `%LOCALAPPDATA%\dGPU2iGPU\config.json` (Windows) or `~/.config/dGPU2iGPU/config.json` (Linux). Optional overlay sources live in `%LOCALAPPDATA%\dGPU2iGPU\sources.json`.
+- **Game Auto-Switcher:** Auto-switches to your dGPU when a watched game launches and reverts to your iGPU when you exit. Includes one-click **Scan Games** (Steam on Windows/Linux/Flatpak & Epic Games) + **Add `.exe`...** picker.
+- **Native GPU Status Overlay *(Windows 11 & Linux)*:** Built-in, always-on-top, Alt+Tab-hidden overlay with zero external dependencies:
+  - **5-row live telemetry with 60-second sparklines:** **dGPU** (`nvidia-smi` util, watts, °C), **VRAM** (with top GPU processes tooltip on hover), **iGPU** (AMD Radeon util), **iMEM** (iGPU memory), and **RAM** (System RAM with top RAM processes tooltip on hover).
+  - **OLED Burn-In Protection:** Automatic **OLED Pixel Shift** (±4 px orbit every 3 min), **Idle Auto-Dim**, **Monochrome (OLED)** theme, and a live **0%–95% Background Opacity slider** with auto drop-shadow readability.
+  - **Flexible layout:** **Resize Window** mode with corner drag grip (scales down proportionally to 55% or stretches bars fluidly when widened), **Compact Mode**, **Snap to Corner** presets, **Per-GPU position memory** (`dG` vs `iG`), **Lock Position**, **Click-Through**, and **Auto-Hide in Fullscreen**.
+  - **Active workload & Pause/Resume:** Detects active GPU workloads, warns before switching off dGPU while VRAM is busy, and suspends/resumes GPU compute (`NtSuspendProcess` on Windows, `SIGSTOP`/`SIGCONT` on Linux) while holding VRAM warm.
+  - **Collapsible Pending Queue drawer:** Monitors optional sources in `sources.json` (`http_json`, `http_health`, `ssh_sqlite`) with drag & `↑`/`↓` reordering.
+- **In-app Check for Updates & Self-Updater:** Checks GitHub Releases (silently on startup or on demand from the tray/Settings) and downloads, swaps, and restarts in place while preserving your config.
+- **Portable & private:** Zero telemetry, no account required. Settings are stored locally in `%LOCALAPPDATA%\dGPU2iGPU\config.json` (Windows) or `~/.local/share/dGPU2iGPU/config.json` (Linux).
 
 ---
 
