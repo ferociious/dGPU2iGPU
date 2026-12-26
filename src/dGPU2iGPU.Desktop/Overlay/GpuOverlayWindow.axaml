@@ -85,7 +85,7 @@
                 <TextBlock Grid.Column="1" x:Name="LblOpacityPct" Text="85%" FontSize="11.5" Foreground="#94A3B8" FontFamily="Cascadia Mono, Consolas" />
               </Grid>
               <Slider x:Name="SldOpacity" Minimum="0" Maximum="95" Value="85"
-                      MinHeight="18" Height="20" Padding="0" Margin="0,-2,0,-4"
+                      MinHeight="24" Padding="0" Margin="0,-4,0,-2"
                       ValueChanged="OnOpacitySliderChanged" />
             </StackPanel>
           </MenuItem.Header>
